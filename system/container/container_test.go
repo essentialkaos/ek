@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -63,6 +64,16 @@ none /etc/hostname 9p rw,trans=fd,rfdno=6,wfdno=6,aname=/,dfltuid=4294967294,dfl
 proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
 tmpfs /dev tmpfs rw,nosuid,size=65536k,mode=755 0 0
 tmpfs /run/secrets/kubernetes.io/serviceaccount tmpfs ro,relatime,size=2760104k 0 0`), 0644)
+
+	os.WriteFile(s.DataDir+"/containerd-rootless", []byte(`overlay / overlay rw,relatime,lowerdir=/home/user/.local/share/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/111/fs,upperdir=/home/user/.local/share/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/144/fs,workdir=/home/user/.local/share/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/144/work,xino=off 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0`), 0644)
+
+	os.WriteFile(s.DataDir+"/docker-custom-root", []byte(`overlay / overlay rw,relatime,lowerdir=/data/docker/overlay2/l/ONS52X3BOCT7XPZRIOTDXVOTI5,upperdir=/data/docker/overlay2/b912553379d74e8dc8b13c8bc97a1478324255fc249121bc3140c77edf10000c/diff,workdir=/data/docker/overlay2/b912553379d74e8dc8b13c8bc97a1478324255fc249121bc3140c77edf10000c/work 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0`), 0644)
+}
+
+func (s *ContainerSuite) SetUpTest(c *C) {
+	dockerEnv = s.DataDir + "/no-such-file"
 }
 
 func (s *ContainerSuite) TestGetEngine(c *C) {
@@ -74,6 +85,7 @@ func (s *ContainerSuite) TestGetEngine(c *C) {
 	mountsFile = s.DataDir + "/default"
 	c.Assert(GetEngine(), Equals, "")
 	c.Assert(IsContainer(), Equals, false)
+	c.Assert(IsK8s(), Equals, false)
 
 	once = sync.Once{}
 
@@ -85,6 +97,7 @@ func (s *ContainerSuite) TestGetEngine(c *C) {
 
 	mountsFile = s.DataDir + "/lxc"
 	c.Assert(GetEngine(), Equals, LXC)
+	c.Assert(IsK8s(), Equals, false)
 
 	once = sync.Once{}
 
@@ -92,29 +105,71 @@ func (s *ContainerSuite) TestGetEngine(c *C) {
 	c.Assert(GetEngine(), Equals, CONTAINERD)
 	c.Assert(IsK8s(), Equals, true)
 
+	once = sync.Once{}
+
+	mountsFile = s.DataDir + "/containerd-rootless"
+	c.Assert(GetEngine(), Equals, CONTAINERD)
+
 	dockerEnv = s.DataDir + "/.dockerenv"
 
-	isK8s = false
 	once = sync.Once{}
 
 	mountsFile = s.DataDir + "/docker"
+	c.Assert(GetEngine(), Equals, DOCKER)
+	c.Assert(IsK8s(), Equals, false)
+
+	once = sync.Once{}
+
+	mountsFile = s.DataDir + "/docker-custom-root"
 	c.Assert(GetEngine(), Equals, DOCKER)
 
 	once = sync.Once{}
 
 	mountsFile = s.DataDir + "/docker-runsc"
 	c.Assert(GetEngine(), Equals, DOCKER_RUNSC)
+	c.Assert(IsK8s(), Equals, false)
 
-	dockerEnv = "/.dockerenv"
+	dockerEnv = s.DataDir + "/no-such-file"
+	once = sync.Once{}
+
+	mountsFile = s.DataDir + "/docker-runsc-noenv"
+	c.Assert(GetEngine(), Equals, "")
+
 	once = sync.Once{}
 
 	mountsFile = s.DataDir + "/podman"
 	c.Assert(GetEngine(), Equals, PODMAN)
+	c.Assert(IsK8s(), Equals, false)
 
 	// Check cached info
 	mountsFile = s.DataDir + "/podman"
 	c.Assert(GetEngine(), Equals, PODMAN)
 	c.Assert(IsContainer(), Equals, true)
+}
+
+func (s *ContainerSuite) TestGuessEngineEdgeCases(c *C) {
+	c.Assert(guessEngine(s.DataDir), Equals, "")
+
+	longLine := "overlay / overlay rw,lowerdir=" +
+		strings.Repeat("/var/lib/docker/overlay2/l/ABCDEFGHIJKLMNOPQRSTUVWXYZ,", 3000) +
+		" 0 0"
+
+	c.Assert(len(longLine) > 64*1024, Equals, true)
+
+	longFile := s.DataDir + "/long-line"
+
+	c.Assert(os.WriteFile(longFile, []byte(longLine+
+		"\ntmpfs /run/secrets/kubernetes.io/serviceaccount tmpfs ro 0 0\n"), 0644), IsNil)
+
+	c.Assert(guessEngine(longFile), Equals, "")
+	c.Assert(isK8s, Equals, true)
+
+	emptyFile := s.DataDir + "/empty"
+
+	c.Assert(os.WriteFile(emptyFile, []byte(``), 0644), IsNil)
+
+	c.Assert(guessEngine(emptyFile), Equals, "")
+	c.Assert(isK8s, Equals, false)
 }
 
 func (s *ContainerSuite) TestGetCPUQuota(c *C) {
