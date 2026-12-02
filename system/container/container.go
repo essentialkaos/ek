@@ -9,6 +9,7 @@ package container
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"bufio"
 	"os"
 	"strings"
 	"sync"
@@ -51,13 +52,7 @@ var isK8s bool
 // the first call.
 func GetEngine() string {
 	once.Do(func() {
-		mountsData, err := os.ReadFile(mountsFile)
-
-		if err != nil {
-			return
-		}
-
-		engineCache = guessEngine(string(mountsData))
+		engineCache = guessEngine(mountsFile)
 	})
 
 	return engineCache
@@ -75,26 +70,84 @@ func IsK8s() bool {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// guessEngine tries to guess container engine based on information from /proc/1/mounts
-func guessEngine(mountsData string) string {
-	_, err := os.Stat(dockerEnv)
+// guessEngine tries to guess container engine based on information from /proc/self/mounts
+func guessEngine(mountsPath string) string {
+	isK8s = false
 
-	isK8s = strings.Contains(mountsData, "kubernetes.io")
+	fd, err := os.Open(mountsPath)
+
+	if err != nil {
+		return ""
+	}
+
+	defer fd.Close()
+
+	_, dockerErr := os.Stat(dockerEnv)
+
+	var (
+		isYandex     bool
+		isContainerd bool
+		isLXC        bool
+		isPodman     bool
+		isDocker     bool
+		runscHosts   bool
+		runscHost    bool
+	)
+
+	s := bufio.NewScanner(fd)
+
+	// Mounts file can contain very long lines (e.g. overlay mount with a lot
+	// of layers), so we increase the default scanner buffer limit
+	s.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+
+	for s.Scan() {
+		line := s.Text()
+
+		if strings.Contains(line, "kubernetes.io") {
+			isK8s = true
+		}
+
+		switch {
+		case strings.Contains(line, "overlay-container /function/code/rootfs"):
+			isYandex = true
+		case strings.Contains(line, "io.containerd.snapshotter"):
+			isContainerd = true
+		case strings.Contains(line, "lxcfs "):
+			isLXC = true
+		case strings.Contains(line, "workdir=/var/lib/containers"):
+			isPodman = true
+		case dockerErr == nil && strings.Contains(line, "docker/overlay2"):
+			isDocker = true
+		}
+
+		if dockerErr == nil {
+			if strings.Contains(line, "none /etc/hosts 9p") {
+				runscHosts = true
+			}
+
+			if strings.Contains(line, "none /etc/hostname 9p") {
+				runscHost = true
+			}
+		}
+	}
+
+	// Do not trust partial data if reading was interrupted
+	if s.Err() != nil {
+		return ""
+	}
 
 	switch {
-	case strings.Contains(mountsData, "overlay-container /function/code/rootfs"):
+	case isYandex:
 		return YANDEX
-	case strings.Contains(mountsData, "io.containerd"):
+	case isContainerd:
 		return CONTAINERD
-	case strings.Contains(mountsData, "lxcfs "):
+	case isLXC:
 		return LXC
-	case strings.Contains(mountsData, "workdir=/var/lib/containers"):
+	case isPodman:
 		return PODMAN
-	case err == nil &&
-		strings.Contains(mountsData, "none /etc/hostname 9p") &&
-		strings.Contains(mountsData, "none /etc/hosts 9p"):
+	case runscHosts && runscHost:
 		return DOCKER_RUNSC
-	case err == nil && strings.Contains(mountsData, "workdir=/var/lib/docker"):
+	case isDocker:
 		return DOCKER
 	}
 

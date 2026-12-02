@@ -1,5 +1,9 @@
 ## Changelog
 
+### [14.6.4](https://kaos.sh/ek/14.6.4)
+
+- **`[system/container]`** Improved container engine detection
+
 ### [14.6.3](https://kaos.sh/ek/14.6.3)
 
 - **`[system]`** Improved CPU info parsing
