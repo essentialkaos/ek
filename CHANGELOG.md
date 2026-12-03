@@ -1,5 +1,9 @@
 ## Changelog
 
+### [14.6.5](https://kaos.sh/ek/14.6.5)
+
+- **`[system/container]`** Fixed containerd detection on hosts with Docker installed
+
 ### [14.6.4](https://kaos.sh/ek/14.6.4)
 
 - **`[system/container]`** Improved container engine detection

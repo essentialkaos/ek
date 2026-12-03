@@ -70,6 +70,14 @@ proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0`), 0644)
 
 	os.WriteFile(s.DataDir+"/docker-custom-root", []byte(`overlay / overlay rw,relatime,lowerdir=/data/docker/overlay2/l/ONS52X3BOCT7XPZRIOTDXVOTI5,upperdir=/data/docker/overlay2/b912553379d74e8dc8b13c8bc97a1478324255fc249121bc3140c77edf10000c/diff,workdir=/data/docker/overlay2/b912553379d74e8dc8b13c8bc97a1478324255fc249121bc3140c77edf10000c/work 0 0
 proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0`), 0644)
+
+	os.WriteFile(s.DataDir+"/docker-host", []byte(`/dev/md44 / ext4 rw,seclabel,relatime 0 0
+overlay /var/lib/docker/rootfs/overlayfs/49a5c61f9291b906114f8eb8bfabe9e29420a5480b13ac7cb942eb0d8019add0 overlay rw,seclabel,relatime,lowerdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/408/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/317/fs,upperdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/409/fs,workdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/409/work 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0`), 0644)
+
+	os.WriteFile(s.DataDir+"/docker-containerd-store", []byte(`overlay / overlay rw,seclabel,relatime,lowerdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/415/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/414/fs,upperdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/416/fs,workdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/416/work 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+tmpfs /dev tmpfs rw,seclabel,nosuid,size=65536k,mode=755 0 0`), 0644)
 }
 
 func (s *ContainerSuite) SetUpTest(c *C) {
@@ -141,8 +149,29 @@ func (s *ContainerSuite) TestGetEngine(c *C) {
 	c.Assert(GetEngine(), Equals, PODMAN)
 	c.Assert(IsK8s(), Equals, false)
 
+	once = sync.Once{}
+
+	mountsFile = s.DataDir + "/docker-host"
+	c.Assert(GetEngine(), Equals, "")
+	c.Assert(IsContainer(), Equals, false)
+
+	dockerEnv = s.DataDir + "/.dockerenv"
+
+	once = sync.Once{}
+
+	mountsFile = s.DataDir + "/docker-containerd-store"
+	c.Assert(GetEngine(), Equals, DOCKER)
+	c.Assert(IsK8s(), Equals, false)
+
+	dockerEnv = s.DataDir + "/no-such-file"
+
 	// Check cached info
+	once = sync.Once{}
+
 	mountsFile = s.DataDir + "/podman"
+	c.Assert(GetEngine(), Equals, PODMAN)
+
+	mountsFile = s.DataDir + "/docker-host"
 	c.Assert(GetEngine(), Equals, PODMAN)
 	c.Assert(IsContainer(), Equals, true)
 }

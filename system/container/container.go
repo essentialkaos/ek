@@ -110,13 +110,19 @@ func guessEngine(mountsPath string) string {
 		switch {
 		case strings.Contains(line, "overlay-container /function/code/rootfs"):
 			isYandex = true
-		case strings.Contains(line, "io.containerd.snapshotter"):
+		case strings.HasPrefix(line, "overlay / ") &&
+			strings.Contains(line, "io.containerd.snapshotter") &&
+			dockerErr != nil:
+			// Docker >= 29 (containerd image store) also uses io.containerd.snapshotter but creates /.dockerenv
 			isContainerd = true
 		case strings.Contains(line, "lxcfs "):
 			isLXC = true
 		case strings.Contains(line, "workdir=/var/lib/containers"):
 			isPodman = true
-		case dockerErr == nil && strings.Contains(line, "docker/overlay2"):
+		case dockerErr == nil &&
+			(strings.Contains(line, "docker/overlay2") ||
+				(strings.HasPrefix(line, "overlay / ") &&
+					strings.Contains(line, "io.containerd.snapshotter"))):
 			isDocker = true
 		}
 
