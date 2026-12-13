@@ -77,11 +77,12 @@ func (s *ManSuite) TestSynopsisGenerator(c *C) {
 
 	info.AddOption("t:test1", "Test1")
 	info.AddOption("T:test2", "Test2", "data")
+	info.AddOption("o:test3", "Test3", "?data")
 
 	info.AddCommand("test", "Test")
 
 	synopsis := ".SH SYNOPSIS\n.sp\n.nf\n"
-	synopsis += ".B testapp [\\fB\\-\\-test1\\fR] [\\fB\\-\\-test2\\fR=\\fIDATA\\fR] [\\fBCOMMAND\\fR] \\fIargs\\fR\n"
+	synopsis += ".B testapp [\\fB\\-\\-test1\\fR] [\\fB\\-\\-test2\\fR=\\fIDATA\\fR] [\\fB\\-\\-test3\\fR[=\\fIDATA\\fR]] [\\fBCOMMAND\\fR] \\fIargs\\fR\n"
 	synopsis += ".fi\n.sp\n"
 
 	var buf bytes.Buffer
@@ -119,10 +120,12 @@ func (s *ManSuite) TestOptionsGenerator(c *C) {
 
 	info.AddOption("t:test1", "Test1")
 	info.AddOption("T:test2", "Test2", "data")
+	info.AddOption("o:test3", "Test3", "?data")
 
 	options := ".SH OPTIONS\n"
 	options += ".TP\n.BR \\-t \", \" \\-\\-test1\nTest1\n"
 	options += ".TP\n.BR \\-T \", \" \\-\\-test2\\fR=\\fIDATA\\fR\nTest2\n"
+	options += ".TP\n.BR \\-o \", \" \\-\\-test3\\fR[=\\fIDATA\\fR]\nTest3\n"
 
 	genOptions(&buf, info)
 

@@ -134,13 +134,21 @@ func genCommands(buf *bytes.Buffer, info *usage.Info) {
 
 // genOptionShort generates short info for option
 func genOptionShort(buf *bytes.Buffer, option *usage.Option) {
-	if option.Arg != "" {
+	switch {
+	case option.Arg == "":
+		fmt.Fprintf(buf, "[\\fB\\-\\-%s\\fR] ", option.Long)
+
+	case strings.HasPrefix(option.Arg, "?"):
+		fmt.Fprintf(
+			buf, "[\\fB\\-\\-%s\\fR[=\\fI%s\\fR]] ",
+			option.Long, strings.ToUpper(strings.TrimPrefix(option.Arg, "?")),
+		)
+
+	default:
 		fmt.Fprintf(
 			buf, "[\\fB\\-\\-%s\\fR=\\fI%s\\fR] ",
 			option.Long, strings.ToUpper(option.Arg),
 		)
-	} else {
-		fmt.Fprintf(buf, "[\\fB\\-\\-%s\\fR] ", option.Long)
 	}
 }
 
@@ -154,10 +162,13 @@ func genOptionLong(buf *bytes.Buffer, option *usage.Option) {
 
 	fmt.Fprintf(buf, "\\-\\-%s", option.Long)
 
-	if option.Arg != "" {
-		fmt.Fprintf(buf, "\\fR=\\fI%s\\fR\n", strings.ToUpper(option.Arg))
-	} else {
+	switch {
+	case option.Arg == "":
 		buf.WriteRune('\n')
+	case strings.HasPrefix(option.Arg, "?"):
+		fmt.Fprintf(buf, "\\fR[=\\fI%s\\fR]\n", strings.ToUpper(strings.TrimPrefix(option.Arg, "?")))
+	default:
+		fmt.Fprintf(buf, "\\fR=\\fI%s\\fR\n", strings.ToUpper(option.Arg))
 	}
 
 	buf.WriteString(fmtc.Clean(option.Desc))
