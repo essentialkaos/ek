@@ -662,6 +662,79 @@ func (s *FSSuite) TestCountLines(c *check.C) {
 	c.Assert(n, check.Equals, 4)
 }
 
+// readTestFile returns the content of the given file as a string
+func readTestFile(c *check.C, file string) string {
+	data, err := os.ReadFile(file)
+	c.Assert(err, check.IsNil)
+
+	return string(data)
+}
+
+// countDirEntries returns the number of entries in the given directory
+func countDirEntries(c *check.C, dir string) int {
+	entries, err := os.ReadDir(dir)
+	c.Assert(err, check.IsNil)
+
+	return len(entries)
+}
+
+func (s *FSSuite) TestWrite(c *check.C) {
+	tmpDir1 := c.MkDir()
+	tmpDir2 := c.MkDir()
+	tmpDir3 := c.MkDir()
+	tmpFile1 := tmpDir1 + "/test1.file"
+	tmpFile2 := tmpDir1 + "/test2.file"
+	tmpFile3 := tmpDir2 + "/test3.file"
+	tmpSubDir := tmpDir1 + "/subdir"
+
+	c.Assert(os.Mkdir(tmpSubDir, 0755), check.IsNil)
+	c.Assert(os.WriteFile(tmpFile3, []byte("TEST\n"), 0444), check.IsNil)
+	c.Assert(os.Chmod(tmpDir3, 0500), check.IsNil)
+
+	c.Assert(Write("", []byte("TEST\n")), check.Equals, ErrEmptyPath)
+	c.Assert(Write("/not_exist/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory "/not_exist" does not exist`)
+	c.Assert(Write(tmpDir3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory ".*" is not writable`)
+	c.Assert(Write(tmpFile3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/test3.file" is not a directory`)
+	c.Assert(Write(tmpSubDir, []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/subdir" is a directory`)
+	c.Assert(Write(tmpFile3, []byte("TEST\n")), check.ErrorMatches, `can't write file: target file ".*/test3.file" is not writable`)
+
+	c.Assert(Write(tmpFile1, []byte("TEST1\n"), 0600), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST1\n")
+	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
+
+	c.Assert(Write(tmpFile2, []byte("TEST2\n")), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST2\n")
+	c.Assert(GetMode(tmpFile2), check.Equals, os.FileMode(0644))
+
+	c.Assert(Write(tmpFile1, []byte("TEST3\n"), 0644), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST3\n")
+	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
+
+	// Temporary files must not be left in the target directory
+	c.Assert(countDirEntries(c, tmpDir1), check.Equals, 3)
+
+	createTempFunc = func(dir, pattern string) (*os.File, error) {
+		return nil, fmt.Errorf("Error1")
+	}
+	c.Assert(Write(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't create temporary file: Error1`)
+	createTempFunc = os.CreateTemp
+
+	chmodFunc = func(f string, m os.FileMode) error {
+		return fmt.Errorf("Error2")
+	}
+	c.Assert(Write(tmpFile2, []byte("TEST4\n")), check.ErrorMatches, `can't set permissions for temporary file: Error2`)
+	chmodFunc = os.Chmod
+
+	renameFunc = func(oldpath, newpath string) error {
+		return fmt.Errorf("Error3")
+	}
+	c.Assert(Write(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't rename temporary file: Error3`)
+	renameFunc = os.Rename
+
+	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST3\n")
+	c.Assert(countDirEntries(c, tmpDir1), check.Equals, 3)
+}
+
 func (s *FSSuite) TestCopyFile(c *check.C) {
 	tmpDir1 := c.MkDir()
 	tmpDir2 := c.MkDir()

@@ -21,16 +21,19 @@ import (
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 const _BUFFER_SIZE int = 32 * 1024
+const _DEFAULT_FILE_PERMS os.FileMode = 0644
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	chmodFunc    = os.Chmod
-	chownFunc    = os.Chown
-	chtimesFunc  = os.Chtimes
-	openFileFunc = os.OpenFile
-	mkDirFunc    = os.Mkdir
-	ioCopyFunc   = io.Copy
+	chmodFunc      = os.Chmod
+	chownFunc      = os.Chown
+	chtimesFunc    = os.Chtimes
+	createTempFunc = os.CreateTemp
+	openFileFunc   = os.OpenFile
+	mkDirFunc      = os.Mkdir
+	ioCopyFunc     = io.Copy
+	renameFunc     = os.Rename
 
 	modeFunc  = GetMode
 	ownerFunc = GetOwner
@@ -227,6 +230,42 @@ func CountLines(file string) (int, error) {
 	return count, nil
 }
 
+// Write atomically writes data to the given file using a temporary file which is
+// renamed to the target path, so readers never see a partially written file; if
+// the file already exists its permissions are preserved and perms are ignored,
+// otherwise perms are used (0644 by default)
+func Write(file string, data []byte, perms ...os.FileMode) error {
+	dir := path.Dir(file)
+
+	switch {
+	case file == "":
+		return ErrEmptyPath
+
+	case !IsExist(dir):
+		return fmt.Errorf("can't write file: directory %q does not exist", dir)
+	case !IsDir(dir):
+		return fmt.Errorf("can't write file: %q is not a directory", dir)
+	case !IsWritable(dir):
+		return fmt.Errorf("can't write file: directory %q is not writable", dir)
+
+	case IsDir(file):
+		return fmt.Errorf("can't write file: %q is a directory", file)
+	case IsExist(file) && !IsWritable(file):
+		return fmt.Errorf("can't write file: target file %q is not writable", file)
+	}
+
+	targetPerms := _DEFAULT_FILE_PERMS
+
+	switch {
+	case IsExist(file):
+		targetPerms = GetMode(file)
+	case len(perms) != 0:
+		targetPerms = perms[0]
+	}
+
+	return writeAtomic(file, data, targetPerms)
+}
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // copyFile copies file using bufio with given permissions
@@ -381,6 +420,60 @@ func copyDir(from, to string) error {
 				return err
 			}
 		}
+	}
+
+	return nil
+}
+
+// writeAtomic writes data to a temporary file in the target directory, syncs it
+// to the disk and renames it over the target file with given permissions
+func writeAtomic(file string, data []byte, perms os.FileMode) (err error) {
+	file = path.Clean(file)
+
+	fd, err := createTempFunc(path.Dir(file), "."+path.Base(file)+".*.tmp")
+
+	if err != nil {
+		return fmt.Errorf("can't create temporary file: %w", err)
+	}
+
+	tmpFile := fd.Name()
+
+	// Cleanup errors are ignored because the original error is returned
+	defer func() {
+		if err != nil {
+			_ = fd.Close()
+			_ = os.Remove(tmpFile)
+		}
+	}()
+
+	_, err = fd.Write(data)
+
+	if err != nil {
+		return fmt.Errorf("can't write temporary file: %w", err)
+	}
+
+	err = fd.Sync()
+
+	if err != nil {
+		return fmt.Errorf("can't sync temporary file: %w", err)
+	}
+
+	err = fd.Close()
+
+	if err != nil {
+		return fmt.Errorf("can't close temporary file: %w", err)
+	}
+
+	err = chmodFunc(tmpFile, perms)
+
+	if err != nil {
+		return fmt.Errorf("can't set permissions for temporary file: %w", err)
+	}
+
+	err = renameFunc(tmpFile, file)
+
+	if err != nil {
+		return fmt.Errorf("can't rename temporary file: %w", err)
 	}
 
 	return nil

@@ -1,5 +1,9 @@
 ## Changelog
 
+### [14.7.0](https://kaos.sh/ek/14.7.0)
+
+- **`[fsutil]`** Added method `Write` for atomic file writes
+
 ### [14.6.5](https://kaos.sh/ek/14.6.5)
 
 - **`[system/container]`** Fixed containerd detection on hosts with Docker installed
