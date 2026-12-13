@@ -3,8 +3,8 @@
 ### [14.7.0](https://kaos.sh/ek/14.7.0)
 
 > [!IMPORTANT]
-> This release introduces a breaking change: the `Option.Mergeble` field in the `options`
-> package is renamed to `Option.Mergeable`. Update your code accordingly.
+> This release introduces a breaking change: the `Option.Mergeble` field in the
+> `options` package is renamed to `Option.Mergeable`. Update your code accordingly.
 
 - **`[fsutil]`** Added method `Write` for atomic file writes
 - **`[usage/man]`** Fixed rendering of optional arguments
