@@ -90,6 +90,28 @@ func (s *ManSuite) TestSynopsisGenerator(c *C) {
 
 	c.Assert(buf.String(), Equals, synopsis)
 
+	info = usage.NewInfo("testapp", "file", "?mode")
+
+	synopsis = ".SH SYNOPSIS\n.sp\n.nf\n"
+	synopsis += ".B testapp \\fIfile\\fR [\\fImode\\fR]\n"
+	synopsis += ".fi\n.sp\n"
+
+	buf.Reset()
+	genSynopsis(&buf, info)
+
+	c.Assert(buf.String(), Equals, synopsis)
+
+	info = usage.NewInfo("testapp", "a", "b", "c")
+
+	synopsis = ".SH SYNOPSIS\n.sp\n.nf\n"
+	synopsis += ".B testapp \\fIa\\fR \\fIb\\fR \\fIc\\fR\n"
+	synopsis += ".fi\n.sp\n"
+
+	buf.Reset()
+	genSynopsis(&buf, info)
+
+	c.Assert(buf.String(), Equals, synopsis)
+
 	info = usage.NewInfo()
 
 	info.AddOption("a:opta", "OptA")
@@ -145,13 +167,15 @@ func (s *ManSuite) TestCommandsGenerator(c *C) {
 	info.AddCommand("test2", "Test2 command", "arg1")
 	info.AddGroup("Group2")
 	info.AddCommand("test3", "Test3 command", "?arg1")
+	info.AddCommand("test4", "Test4 command", "arg1", "?arg2")
 
 	commands := ".SH COMMANDS\n"
 	commands += ".SS Commands\n.TP\n.B test1\nTest1 command\n"
 	commands += ".SS Group1\n"
 	commands += ".TP\n.B test2 \\fIarg1\\fP\nTest2 command\n"
 	commands += ".SS Group2\n"
-	commands += ".TP\n.B test3 \\fRarg1\\fP\nTest3 command\n"
+	commands += ".TP\n.B test3 [\\fIarg1\\fP]\nTest3 command\n"
+	commands += ".TP\n.B test4 \\fIarg1\\fP [\\fIarg2\\fP]\nTest4 command\n"
 
 	genCommands(&buf, info)
 

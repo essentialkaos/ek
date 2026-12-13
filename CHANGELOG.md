@@ -3,7 +3,8 @@
 ### [14.7.0](https://kaos.sh/ek/14.7.0)
 
 - **`[fsutil]`** Added method `Write` for atomic file writes
-- **`[usage/man]`** Fixed output of options with optional arguments
+- **`[usage/man]`** Fixed rendering of optional arguments
+- **`[usage/man]`** Fixed synopsis layout for multiple positional arguments
 
 ### [14.6.5](https://kaos.sh/ek/14.6.5)
 

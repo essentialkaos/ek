@@ -79,12 +79,20 @@ func genSynopsis(buf *bytes.Buffer, info *usage.Info) {
 	}
 
 	if len(info.Args) != 0 {
-		for _, arg := range info.Args {
-			fmt.Fprintf(buf, "\\fI%s\\fR\n", arg)
+		for index, arg := range info.Args {
+			if index != 0 {
+				buf.WriteRune(' ')
+			}
+
+			if strings.HasPrefix(arg, "?") {
+				fmt.Fprintf(buf, "[\\fI%s\\fR]", strings.TrimPrefix(arg, "?"))
+			} else {
+				fmt.Fprintf(buf, "\\fI%s\\fR", arg)
+			}
 		}
-	} else {
-		buf.WriteRune('\n')
 	}
+
+	buf.WriteRune('\n')
 
 	buf.WriteString(".fi\n.sp\n")
 }
@@ -265,7 +273,7 @@ func genAuthor(buf *bytes.Buffer, about *usage.About) {
 func formatCommandArgs(buf *bytes.Buffer, args []string) {
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "?") {
-			fmt.Fprintf(buf, " \\fR%s\\fP", strings.ReplaceAll(arg, "?", ""))
+			fmt.Fprintf(buf, " [\\fI%s\\fP]", strings.TrimPrefix(arg, "?"))
 		} else {
 			fmt.Fprintf(buf, " \\fI%s\\fP", arg)
 		}
