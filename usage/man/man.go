@@ -61,7 +61,7 @@ func genName(buf *bytes.Buffer, about *usage.About) {
 	)
 }
 
-// genSynopsis generatest synopsis
+// genSynopsis generates synopsis
 func genSynopsis(buf *bytes.Buffer, info *usage.Info) {
 	buf.WriteString(".SH SYNOPSIS\n.sp\n.nf\n")
 	buf.WriteString(".B " + info.Name + " ")

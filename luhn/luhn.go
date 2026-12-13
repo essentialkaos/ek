@@ -27,7 +27,7 @@ var (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// IsValid returns true if given value contain valid Luhn checksum
+// IsValid returns true if given value contains valid Luhn checksum
 func IsValid(v string) bool {
 	switch {
 	case v == "" || len(v) < 2:
@@ -85,8 +85,8 @@ func Calculate(v string) (string, error) {
 	return strconv.Itoa(checksum), nil
 }
 
-// Normalize checks if given value contains valid Luhn checksum and if not calculates
-// it and append to the given value
+// Normalize checks if given value contains valid Luhn checksum and if not, calculates
+// it and appends to the given value
 func Normalize(v string) (string, error) {
 	switch {
 	case v == "":

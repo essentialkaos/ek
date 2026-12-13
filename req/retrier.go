@@ -35,7 +35,7 @@ type Retry struct {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	// ErrNilEngine is returned if retrier struct is nil
+	// ErrNilRetrier is returned if retrier struct is nil
 	ErrNilRetrier = fmt.Errorf("retrier is nil")
 )
 
@@ -95,7 +95,7 @@ func (rt *Retrier) Delete(r Request, rr Retry) (*Response, error) {
 func (r Retry) Validate() error {
 	switch {
 	case r.Num < 1:
-		return fmt.Errorf("number of tries must be equal or greater that 1 (%d < 1)", r.Num)
+		return fmt.Errorf("number of tries must be equal or greater than 1 (%d < 1)", r.Num)
 	case r.Status != 0 && (r.Status < 100 || r.Status > 599):
 		return fmt.Errorf("invalid HTTP status code %d", r.Status)
 	case r.MinStatus != 0 && (r.MinStatus < 100 || r.MinStatus > 599):

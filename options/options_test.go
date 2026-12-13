@@ -243,9 +243,9 @@ func (s *OptUtilSuite) TestGetters(c *C) {
 		"f1:float-max":      {Type: FLOAT, Max: 3.0},
 		"f2:float-min":      {Type: FLOAT, Min: 3.0},
 		"f3:float-between":  {Type: FLOAT, Min: 3.0, Max: 10.0},
-		"ms:merg-string":    {Mergeble: true},
-		"mi:merg-int":       {Type: INT, Mergeble: true},
-		"mf:merg-float":     {Type: FLOAT, Mergeble: true},
+		"ms:merg-string":    {Mergeable: true},
+		"mi:merg-int":       {Type: INT, Mergeable: true},
+		"mf:merg-float":     {Type: FLOAT, Mergeable: true},
 		"S1:not-set-string": {Type: STRING, Value: ""},
 		"S2:string-as-num":  {Type: STRING},
 		"M:mixed":           {Type: MIXED},
@@ -558,10 +558,10 @@ func (s *OptUtilSuite) TestVString(c *C) {
 		Bound:     "test4",
 		Min:       10,
 		Max:       1000,
-		Mergeble:  true,
+		Mergeable: true,
 	}
 
-	c.Assert(v.String(), Equals, "String{Value:test Min:10 Max:1000 Alias:[--test2 --test6] Conflicts:--test3 Bound:--test4 Mergeble:Yes}")
+	c.Assert(v.String(), Equals, "String{Value:test Min:10 Max:1000 Alias:[--test2 --test6] Conflicts:--test3 Bound:--test4 Mergeable:Yes}")
 
 	v = &V{Type: INT}
 	c.Assert(v.String(), Equals, "Int{}")

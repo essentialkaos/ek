@@ -105,7 +105,7 @@ func genGlobalOptionList(info *usage.Info, opts options.Map) string {
 func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int) string {
 	result := strings.Repeat(" ", prefixSize)
 
-	var isBool, isMergeble bool
+	var isBool, isMergeable bool
 	var optV *options.V
 
 	optLong := opt.Long
@@ -116,14 +116,14 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int) string {
 
 	if optV != nil {
 		isBool = optV.Type == options.BOOL
-		isMergeble = optV.Mergeble
+		isMergeable = optV.Mergeable
 	}
 
 	if !isBool {
 		optLong += "="
 	}
 
-	if !isMergeble {
+	if !isMergeable {
 		var exclusion string
 
 		if opt.Short != "" {

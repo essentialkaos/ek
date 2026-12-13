@@ -10,7 +10,7 @@ package env
 //                                                                                    //
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// ❗ Which find full path to some app
+// ❗ Which finds full path to some app
 func Which(name string) string {
 	panic("UNSUPPORTED")
 }

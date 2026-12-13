@@ -36,7 +36,7 @@ var skipInterfacePrefixes = []string{
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// // GetInterfacesStats returns current traffic counters keyed by interface name
+// GetInterfacesStats returns current traffic counters keyed by interface name
 func GetInterfacesStats() (map[string]*InterfaceStats, error) {
 	s, closer, err := getFileScanner(procNetFile)
 

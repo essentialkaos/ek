@@ -2,9 +2,14 @@
 
 ### [14.7.0](https://kaos.sh/ek/14.7.0)
 
+> [!IMPORTANT]
+> This release introduces a breaking change: the `Option.Mergeble` field in the `options`
+> package is renamed to `Option.Mergeable`. Update your code accordingly.
+
 - **`[fsutil]`** Added method `Write` for atomic file writes
 - **`[usage/man]`** Fixed rendering of optional arguments
 - **`[usage/man]`** Fixed synopsis layout for multiple positional arguments
+- **`[options]`** Renamed field `Option.Mergeble` to `Option.Mergeable`
 
 ### [14.6.5](https://kaos.sh/ek/14.6.5)
 

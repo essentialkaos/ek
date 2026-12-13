@@ -10,12 +10,12 @@ package pid
 //                                                                                    //
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// ❗ IsWorks returns true if process with PID from PID file is works
+// ❗ IsWorks returns true if process with PID from PID file is working
 func IsWorks(name string) bool {
 	panic("UNSUPPORTED")
 }
 
-// ❗ IsProcessWorks returns true if process with given PID is works
+// ❗ IsProcessWorks returns true if process with given PID is working
 func IsProcessWorks(pid int) bool {
 	panic("UNSUPPORTED")
 }

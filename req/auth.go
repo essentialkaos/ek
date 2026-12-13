@@ -32,7 +32,7 @@ type AuthBasic struct {
 	Password string
 }
 
-// AuthOAuth is auth using Bearer token (RFC 6750)
+// AuthBearer is auth using Bearer token (RFC 6750)
 //
 // https://datatracker.ietf.org/doc/html/rfc6750
 type AuthBearer struct {
@@ -70,7 +70,7 @@ type AuthDigest struct {
 	UserHash  bool
 }
 
-// AuthVAPID s auth using Voluntary Application Server Identification (RFC 8292)
+// AuthVAPID is auth using Voluntary Application Server Identification (RFC 8292)
 //
 // https://datatracker.ietf.org/doc/html/rfc8292
 type AuthVAPID struct {

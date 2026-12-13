@@ -19,11 +19,11 @@ import (
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	// User returns error if configuration property contains name of user or UID which not
+	// User returns error if configuration property contains name of user or UID which is not
 	// present on the system
 	User = validateUser
 
-	// Group returns error if configuration property contains name of group or GID which
+	// Group returns error if configuration property contains name of group or GID which is
 	// not present on the system
 	Group = validateGroup
 )

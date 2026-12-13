@@ -1,4 +1,4 @@
-// Package pkgs provides methods for collecting information about filesystem
+// Package fs provides methods for collecting information about filesystem
 package fs
 
 // ////////////////////////////////////////////////////////////////////////////////// //

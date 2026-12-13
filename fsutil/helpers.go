@@ -61,14 +61,14 @@ func CopyFile(from, to string, perms ...os.FileMode) error {
 		return fmt.Errorf("can't copy file: target file can't be blank")
 
 	case !IsExist(from):
-		return fmt.Errorf("can't copy file: file %q does not exists", from)
+		return fmt.Errorf("can't copy file: file %q does not exist", from)
 	case !IsRegular(from):
 		return fmt.Errorf("can't copy file: file %q is not a regular file", from)
 	case !IsReadable(from):
 		return fmt.Errorf("can't copy file: file %q is not readable", from)
 
 	case !targetExist && !IsExist(dir):
-		return fmt.Errorf("can't copy file: directory %q does not exists", dir)
+		return fmt.Errorf("can't copy file: directory %q does not exist", dir)
 	case !targetExist && !IsWritable(dir):
 		return fmt.Errorf("can't copy file: directory %q is not writable", dir)
 
@@ -96,11 +96,11 @@ func CopyAttr(from, to string) error {
 		return fmt.Errorf("can't copy attributes: target object can't be blank")
 
 	case !IsExist(from):
-		return fmt.Errorf("can't copy attributes: %q does not exists", from)
+		return fmt.Errorf("can't copy attributes: %q does not exist", from)
 	case !IsReadable(from):
 		return fmt.Errorf("can't copy attributes: %q is not readable", from)
 	case !IsExist(to):
-		return fmt.Errorf("can't copy attributes: %q does not exists", to)
+		return fmt.Errorf("can't copy attributes: %q does not exist", to)
 	case !IsWritable(to):
 		return fmt.Errorf("can't copy attributes: %q is not writable", to)
 	}
@@ -127,14 +127,14 @@ func MoveFile(from, to string, perms ...os.FileMode) error {
 		return fmt.Errorf("can't move file: target file can't be blank")
 
 	case !IsExist(from):
-		return fmt.Errorf("can't move file: file %q does not exists", from)
+		return fmt.Errorf("can't move file: file %q does not exist", from)
 	case !IsRegular(from):
 		return fmt.Errorf("can't move file: file %q is not a regular file", from)
 	case !IsReadable(from):
 		return fmt.Errorf("can't move file: file %q is not readable", from)
 
 	case !targetExist && !IsExist(dir):
-		return fmt.Errorf("can't move file: directory %q does not exists", dir)
+		return fmt.Errorf("can't move file: directory %q does not exist", dir)
 	case !targetExist && !IsWritable(dir):
 		return fmt.Errorf("can't move file: directory %q is not writable", dir)
 	}
@@ -160,7 +160,7 @@ func CopyDir(from, to string) error {
 		return fmt.Errorf("can't copy directory: target directory can't be blank")
 
 	case !IsExist(from):
-		return fmt.Errorf("can't copy directory: directory %q does not exists", from)
+		return fmt.Errorf("can't copy directory: directory %q does not exist", from)
 	case !IsDir(from):
 		return fmt.Errorf("can't copy directory: target %q is not a directory", from)
 	case !IsReadable(from):

@@ -62,13 +62,13 @@ type MemUsage struct {
 	MemUsed      uint64 `json:"used"`                   // MemTotal - MemFree
 	MemAvailable uint64 `json:"available"`              // Available memory
 	SwapTotal    uint64 `json:"swap_total"`             // Total amount of swap space available
-	SwapFree     uint64 `json:"swap_free"`              // Memory which has been evicted from RAM, and is temporarily on the disk still also is in the swapfile
+	SwapFree     uint64 `json:"swap_free"`              // Memory that was evicted from RAM and is temporarily stored on disk
 	SwapUsed     uint64 `json:"swap_used"`              // SwapTotal - SwapFree
 	Active       uint64 `json:"active"`                 // Memory that has been used more recently and usually not reclaimed unless absolutely necessary
 	Inactive     uint64 `json:"inactive"`               // Memory which has been less recently used.  It is more eligible to be reclaimed for other purposes
 	Buffers      uint64 `json:"buffers,omitempty"`      // Relatively temporary storage for raw disk blocks shouldn't get tremendously large (20MB or so)
 	Cached       uint64 `json:"cached,omitempty"`       // In-memory cache for files read from the disk (the pagecache).  Doesn't include SwapCached
-	SwapCached   uint64 `json:"swap_cached,omitempty"`  // Memory that once was swapped out, is swapped back in but
+	SwapCached   uint64 `json:"swap_cached,omitempty"`  // Memory that once was swapped out but has been swapped back in
 	Dirty        uint64 `json:"dirty,omitempty"`        // Memory which is waiting to get written back to the disk
 	Shmem        uint64 `json:"shmem,omitempty"`        // Total used shared memory
 	Slab         uint64 `json:"slab,omitempty"`         // In-kernel data structures cache

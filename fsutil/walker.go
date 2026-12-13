@@ -23,7 +23,7 @@ var (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Push changes current working directory and add previous working directory to stack
+// Push changes current working directory and adds previous working directory to stack
 // best-effort; failure yields empty string
 func Push(dir string) string {
 	dirStackMu.Lock()

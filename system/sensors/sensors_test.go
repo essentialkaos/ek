@@ -66,7 +66,7 @@ func (s *SensorsSuite) TestParsingErrors(c *C) {
 	_, err := Collect()
 
 	c.Assert(err, NotNil)
-	c.Assert(err, ErrorMatches, `can't read sensors information: directory .* doesn't exist or not accessible`)
+	c.Assert(err, ErrorMatches, `can't read sensors information: directory .* doesn't exist or is not accessible`)
 
 	d := &Device{}
 	t1, t2, t3 := d.Temperature()

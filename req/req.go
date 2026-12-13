@@ -1,4 +1,4 @@
-// Package req simplify working with an HTTP requests
+// Package req simplifies working with HTTP requests
 package req
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -205,7 +205,7 @@ type Request struct {
 	Ctx context.Context // Request context
 }
 
-// Response is struct contains response data and properties
+// Response is a struct that contains response data and properties
 type Response struct {
 	*http.Response
 	URL string
@@ -343,37 +343,37 @@ func (e *Engine) Init() *Engine {
 	return e
 }
 
-// Do sends request and process response
+// Do sends request and processes response
 func (e *Engine) Do(r Request) (*Response, error) {
 	return e.doRequest(r, "")
 }
 
-// Get sends GET request and process response
+// Get sends GET request and processes response
 func (e *Engine) Get(r Request) (*Response, error) {
 	return e.doRequest(r, GET)
 }
 
-// Post sends POST request and process response
+// Post sends POST request and processes response
 func (e *Engine) Post(r Request) (*Response, error) {
 	return e.doRequest(r, POST)
 }
 
-// Put sends PUT request and process response
+// Put sends PUT request and processes response
 func (e *Engine) Put(r Request) (*Response, error) {
 	return e.doRequest(r, PUT)
 }
 
-// Head sends HEAD request and process response
+// Head sends HEAD request and processes response
 func (e *Engine) Head(r Request) (*Response, error) {
 	return e.doRequest(r, HEAD)
 }
 
-// Patch sends PATCH request and process response
+// Patch sends PATCH request and processes response
 func (e *Engine) Patch(r Request) (*Response, error) {
 	return e.doRequest(r, PATCH)
 }
 
-// Delete sends DELETE request and process response
+// Delete sends DELETE request and processes response
 func (e *Engine) Delete(r Request) (*Response, error) {
 	return e.doRequest(r, DELETE)
 }
@@ -484,37 +484,37 @@ func (e *Engine) SetLimit(rps float64) {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Do sends request and process response
+// Do sends request and processes response
 func (r Request) Do() (*Response, error) {
 	return Global.doRequest(r, "")
 }
 
-// Get sends GET request and process response
+// Get sends GET request and processes response
 func (r Request) Get() (*Response, error) {
 	return Global.Get(r)
 }
 
-// Post sends POST request and process response
+// Post sends POST request and processes response
 func (r Request) Post() (*Response, error) {
 	return Global.Post(r)
 }
 
-// Put sends PUT request and process response
+// Put sends PUT request and processes response
 func (r Request) Put() (*Response, error) {
 	return Global.Put(r)
 }
 
-// Head sends HEAD request and process response
+// Head sends HEAD request and processes response
 func (r Request) Head() (*Response, error) {
 	return Global.Head(r)
 }
 
-// Patch sends PATCH request and process response
+// Patch sends PATCH request and processes response
 func (r Request) Patch() (*Response, error) {
 	return Global.Patch(r)
 }
 
-// Delete sends DELETE request and process response
+// Delete sends DELETE request and processes response
 func (r Request) Delete() (*Response, error) {
 	return Global.Delete(r)
 }
@@ -652,7 +652,7 @@ func (r *Response) String() string {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// doRequest sends request and process response
+// doRequest sends request and processes response
 func (e *Engine) doRequest(r Request, method string) (*Response, error) {
 	// Lazy engine initialization
 	if e != nil && !e.initialized {

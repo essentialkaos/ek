@@ -49,7 +49,7 @@ func (s *PidSuite) TestErrors(c *C) {
 	err = Create("test")
 
 	c.Assert(err, NotNil)
-	c.Assert(err.Error(), Equals, "directory /_NOT_EXIST doesn't exist or not accessible")
+	c.Assert(err.Error(), Equals, "directory /_NOT_EXIST doesn't exist or is not accessible")
 
 	// //////////////////////////////////////////////////////////////////////////////// //
 

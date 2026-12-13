@@ -30,7 +30,7 @@ type Version struct {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	// ErrEmptyVersion is returned is given version is empty
+	// ErrEmptyVersion is returned if the given version is empty
 	ErrEmptyVersion = errors.New("version data is empty")
 )
 
@@ -41,7 +41,7 @@ var prerelRE = regexp.MustCompile(`^([a-zA-Z-.]{1,})([0-9]{0,})$`)
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Parse parses version string and return version struct
+// Parse parses version string and returns version struct
 func Parse(v string) (Version, error) {
 	if v == "" {
 		return Version{}, ErrEmptyVersion
@@ -144,7 +144,7 @@ func (v Version) Simple() string {
 	return strconv.Itoa(v.slice[0]) + "." + strconv.Itoa(v.slice[1]) + "." + strconv.Itoa(v.slice[2])
 }
 
-// Equal return true if version are equal to given
+// Equal returns true if version is equal to given
 func (v Version) Equal(version Version) bool {
 	if v.Major() != version.Major() {
 		return false
@@ -199,7 +199,7 @@ func (v Version) Greater(version Version) bool {
 	return false
 }
 
-// Contains checks is current version contains given version
+// Contains checks if current version contains given version
 func (v Version) Contains(version Version) bool {
 	if v.Major() != version.Major() {
 		return false

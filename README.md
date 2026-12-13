@@ -48,7 +48,7 @@ Currently we support Linux and macOS (_except some packages_). All packages have
 - [`httputil`](https://kaos.sh/g/ek.v14/httputil) — Package provides methods for working with HTTP request/responses
 - [`i18n`](https://kaos.sh/g/ek.v14/i18n) — Package provides methods and structs for internationalization
 - [`initsystem`](https://kaos.sh/g/ek.v14/initsystem) — Package provides methods for working with different init systems (_sysv, upstart, systemd_)
-- [`initsystem/sdnotify`](https://kaos.sh/g/ek.v14/initsystem/sdnotify) — Package provides methods methods for sending [notifications to systemd](https://www.freedesktop.org/software/systemd/man/latest/sd_notify.html#Well-known%20assignments)
+- [`initsystem/sdnotify`](https://kaos.sh/g/ek.v14/initsystem/sdnotify) — Package provides methods for sending [notifications to systemd](https://www.freedesktop.org/software/systemd/man/latest/sd_notify.html#Well-known%20assignments)
 - [`jsonutil`](https://kaos.sh/g/ek.v14/jsonutil) — Package provides methods for working with JSON data
 - [`knf`](https://kaos.sh/g/ek.v14/knf) — Package provides methods for working with configuration files in [KNF format](https://kaos.sh/knf-spec)
 - [`knf/united`](https://kaos.sh/g/ek.v14/knf/united) — Package provides united configuration (_knf + options + environment variables_)
@@ -68,11 +68,11 @@ Currently we support Linux and macOS (_except some packages_). All packages have
 - [`progress`](https://kaos.sh/g/ek.v14/progress) — Package provides methods and structs for creating terminal progress bar
 - [`protip`](https://kaos.sh/g/ek.v14/protip) — Package for displaying usage tips
 - [`rand`](https://kaos.sh/g/ek.v14/rand) — Package for generating random data
-- [`req`](https://kaos.sh/g/ek.v14/req) — Package simplify working with an HTTP requests
+- [`req`](https://kaos.sh/g/ek.v14/req) — Package simplifies working with HTTP requests
 - [`reutil`](https://kaos.sh/g/ek.v14/reutil) — Package provides helpers for working with regular expressions
 - [`secstr`](https://kaos.sh/g/ek.v14/secstr) — Package provides methods and structs for working with protected (_secure_) strings
 - [`selfupdate`](https://kaos.sh/g/ek.v14/selfupdate) — Package provides methods and structs for application self-update
-- [`setup`](https://kaos.sh/g/ek.v14/setup) — provides methods to install/unistall application as a service on the system
+- [`setup`](https://kaos.sh/g/ek.v14/setup) — provides methods to install/uninstall application as a service on the system
 - [`signal`](https://kaos.sh/g/ek.v14/signal) — Package provides methods for handling POSIX signals
 - [`sliceutil`](https://kaos.sh/g/ek.v14/sliceutil) — Package provides methods for working with slices
 - [`sortutil`](https://kaos.sh/g/ek.v14/sortutil) — Package provides methods for sorting slices
@@ -85,8 +85,8 @@ Currently we support Linux and macOS (_except some packages_). All packages have
 - [`system/exec`](https://kaos.sh/g/ek.v14/system/exec) — Package provides methods for executing commands
 - [`system/process`](https://kaos.sh/g/ek.v14/system/process) — Package provides methods for gathering information about active processes
 - [`system/procname`](https://kaos.sh/g/ek.v14/system/procname) — Package provides methods for changing process name in the process tree
-- [`system/sensors`](https://kaos.sh/g/ek.v14/system/sensors) — Package provide methods for collecting sensors information
-- [`system/sysctl`](https://kaos.sh/g/ek.v14/system/sysctl) — Package provide methods for reading kernel parameters
+- [`system/sensors`](https://kaos.sh/g/ek.v14/system/sensors) — Package provides methods for collecting sensors information
+- [`system/sysctl`](https://kaos.sh/g/ek.v14/system/sysctl) — Package provides methods for reading kernel parameters
 - [`terminal`](https://kaos.sh/g/ek.v14/terminal) — Package provides methods for printing messages to terminal
 - [`terminal/input`](https://kaos.sh/g/ek.v14/terminal/input) — Package provides methods for working with user input
 - [`terminal/tty`](https://kaos.sh/g/ek.v14/terminal/tty) — Package provides methods for working with TTY
@@ -107,7 +107,7 @@ _It's hard to show all the possibilities of all the subpackages. But you can tak
 
 - [aligo](https://kaos.sh/aligo) — Utility for checking and viewing Golang struct alignment info
 - [artefactor](https://kaos.sh/artefactor) — Utility for downloading artefacts from GitHub
-- [atlassian-cloud-backuper](https://kaos.sh/atlassian-cloud-backuper) — Tool for backuping Atlassian cloud services (_Jira and Confluence_)
+- [atlassian-cloud-backuper](https://kaos.sh/atlassian-cloud-backuper) — Tool for backing up Atlassian cloud services (_Jira and Confluence_)
 - [Bastion](https://kaos.sh/bastion) — Utility for temporary disabling access to server
 - [bibop](https://kaos.sh/bibop) — Utility for testing command-line tools
 - [bop](https://kaos.sh/bop) — Utility for generating bibop tests for RPM packages

@@ -50,8 +50,8 @@ var (
 	// ❗ ErrEmptyPath is returned by methods when the given path is empty and cannot be used
 	ErrEmptyPath = errors.New("path is empty")
 
-	// ❗ ErrEmptyPerms is returned by methods when the given permissions is empty
-	ErrEmptyPerms = errors.New("permissions is empty")
+	// ❗ ErrEmptyPerms is returned by methods when the given permissions are empty
+	ErrEmptyPerms = errors.New("permissions are empty")
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //

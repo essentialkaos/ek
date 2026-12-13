@@ -20,7 +20,7 @@ import (
 
 var (
 	// Interface returns error if configuration property contains name of network
-	// interface which not present on the system
+	// interface which is not present on the system
 	Interface = validateInterface
 )
 

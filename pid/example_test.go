@@ -62,7 +62,7 @@ func ExampleIsProcessWorks() {
 	pid := 1234
 
 	if IsProcessWorks(pid) {
-		fmt.Printf("Process with PID %d is works\n", pid)
+		fmt.Printf("Process with PID %d is working\n", pid)
 	} else {
 		fmt.Printf("Process with PID %d isn't working\n", pid)
 	}
@@ -70,7 +70,7 @@ func ExampleIsProcessWorks() {
 
 func ExampleIsWorks() {
 	if IsWorks("servicename") {
-		fmt.Println("Process is works")
+		fmt.Println("Process is working")
 	} else {
 		fmt.Println("Process isn't working")
 	}

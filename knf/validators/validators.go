@@ -23,7 +23,7 @@ import (
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	// Empty returns error if property is not set
+	// Set returns error if property is not set
 	Set = validatorSet
 
 	// SetToAny returns error if property doesn't contain any value from given slice
@@ -53,7 +53,7 @@ var (
 	// given number
 	LenLonger = validatorLenLonger
 
-	// LenNotEquals an error if the length of the property value is not equal to the
+	// LenEquals returns an error if the length of the property value is not equal to the
 	// given number
 	LenEquals = validatorLenEquals
 
@@ -81,7 +81,7 @@ var (
 	// TypeNum returns error if property contains non-numeric (int/uint) value
 	TypeNum = validatorTypeNum
 
-	// TypeNum returns error if property contains non-float value
+	// TypeFloat returns error if property contains non-float value
 	TypeFloat = validatorTypeFloat
 
 	// TypeSize returns error if property contains non-size value
@@ -220,7 +220,7 @@ func validatorSetToAny(config knf.IConfig, prop string, value any) error {
 	}
 
 	if !isSliceContainsValue(t, config.GetS(prop), false) {
-		return fmt.Errorf("property %s doesn't contains any valid value", prop)
+		return fmt.Errorf("property %s doesn't contain any valid value", prop)
 	}
 
 	return nil
@@ -236,7 +236,7 @@ func validatorSetToAnyIgnoreCase(config knf.IConfig, prop string, value any) err
 	}
 
 	if !isSliceContainsValue(t, config.GetS(prop), true) {
-		return fmt.Errorf("property %s doesn't contains any valid value", prop)
+		return fmt.Errorf("property %s doesn't contain any valid value", prop)
 	}
 
 	return nil
@@ -472,22 +472,22 @@ func validatorNotEquals(config knf.IConfig, prop string, value any) error {
 	switch t := value.(type) {
 	case int:
 		if config.GetI(prop) == t {
-			return fmt.Errorf("property %s can't be equal %d", prop, t)
+			return fmt.Errorf("property %s can't be equal to %d", prop, t)
 		}
 
 	case float64:
 		if config.GetF(prop) == t {
-			return fmt.Errorf("property %s can't be equal %f", prop, t)
+			return fmt.Errorf("property %s can't be equal to %f", prop, t)
 		}
 
 	case bool:
 		if config.GetB(prop) == t {
-			return fmt.Errorf("property %s can't be equal %t", prop, t)
+			return fmt.Errorf("property %s can't be equal to %t", prop, t)
 		}
 
 	case string:
 		if config.GetS(prop) == t {
-			return fmt.Errorf("property %s can't be equal %q", prop, t)
+			return fmt.Errorf("property %s can't be equal to %q", prop, t)
 		}
 
 	default:

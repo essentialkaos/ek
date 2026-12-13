@@ -14,16 +14,16 @@ type ListingFilter struct {
 	MatchPatterns    []string // ❗ Slice with shell file name patterns
 	NotMatchPatterns []string // ❗ Slice with shell file name patterns
 
-	ATimeOlder   int64 // ❗ Files with ATime less or equal to defined timestamp (BEFORE date)
-	ATimeYounger int64 // ❗ Files with ATime greater or equal to defined timestamp (AFTER date)
-	CTimeOlder   int64 // ❗ Files with CTime less or equal to defined timestamp (BEFORE date)
-	CTimeYounger int64 // ❗ Files with CTime greater or equal to defined timestamp (AFTER date)
-	MTimeOlder   int64 // ❗ Files with MTime less or equal to defined timestamp (BEFORE date)
-	MTimeYounger int64 // ❗ Files with MTime greater or equal to defined timestamp (AFTER date)
+	ATimeOlder   int64 // ❗ Files with ATime less than or equal to defined timestamp (BEFORE date)
+	ATimeYounger int64 // ❗ Files with ATime greater than or equal to defined timestamp (AFTER date)
+	CTimeOlder   int64 // ❗ Files with CTime less than or equal to defined timestamp (BEFORE date)
+	CTimeYounger int64 // ❗ Files with CTime greater than or equal to defined timestamp (AFTER date)
+	MTimeOlder   int64 // ❗ Files with MTime less than or equal to defined timestamp (BEFORE date)
+	MTimeYounger int64 // ❗ Files with MTime greater than or equal to defined timestamp (AFTER date)
 
 	SizeLess    int64 // ❗ Files with size less than defined
 	SizeGreater int64 // ❗ Files with size greater than defined
-	SizeEqual   int64 // ❗ Files with size equals to defined
+	SizeEqual   int64 // ❗ Files with size equal to defined
 	SizeZero    bool  // ❗ Empty files
 
 	Perms    string // ❗ Permission (see fsutil.CheckPerms for more info)

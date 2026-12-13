@@ -189,7 +189,7 @@ func (d *Dispatcher) getHandlerIndex(ev string, handler Handler) int {
 	return -1
 }
 
-// validateArguments checks that the event name are non-empty, and optionally that
+// validateArguments checks that the event name is non-empty, and optionally that
 // the handler is non-nil
 func (d *Dispatcher) validateArguments(ev string, handler Handler, isHandlerRequired bool) error {
 	if d == nil || d.handlers == nil {

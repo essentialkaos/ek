@@ -8,7 +8,7 @@ package process
 //                                                                                    //
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// // Process state flags reported in /proc/[pid]/stat field 3
+// Process state flags reported in /proc/[pid]/stat field 3
 const (
 	STATE_RUNNING   = "R"
 	STATE_SLEEPING  = "S"

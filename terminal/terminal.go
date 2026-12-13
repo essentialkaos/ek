@@ -90,7 +90,7 @@ func Info(message any, args ...any) {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// formatMessage formats message based on it type
+// formatMessage formats message based on its type
 func formatMessage(message any, prefix string, args []any) string {
 	var msg string
 

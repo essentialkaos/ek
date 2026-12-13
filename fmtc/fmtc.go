@@ -258,7 +258,7 @@ func Sprintln(a ...any) string {
 // Errorf formats according to a format specifier and returns the string as a
 // value that satisfies error.
 //
-// Warning: This method DO NOT evaluate any of fmtc tags
+// Warning: This method does not evaluate any of fmtc tags
 func Errorf(f string, a ...any) error {
 	return fmt.Errorf(f, a...)
 }
@@ -324,7 +324,7 @@ func TLPrintf(maxSize int, f string, a ...any) (int, error) {
 	return LPrintf(maxSize, f, a...)
 }
 
-// TPrintln removes all content on the current line and prints the new message
+// TLPrintln removes all content on the current line and prints the new message
 // limited by the text size with a new line symbol at the end
 func TLPrintln(maxSize int, a ...any) (int, error) {
 	fmt.Print(_CODE_CLEAN_LINE)
@@ -355,7 +355,7 @@ func Bell() {
 	fmt.Print(_CODE_BELL)
 }
 
-// IsColorsSupported returns true if 16 colors is supported by terminal
+// IsColorsSupported returns true if 16 colors are supported by terminal
 func IsColorsSupported() bool {
 	if isColorsSupportChecked {
 		return isColorsSupported
@@ -366,7 +366,7 @@ func IsColorsSupported() bool {
 	return isColorsSupported
 }
 
-// Is256ColorsSupported returns true if 256 colors is supported by terminal
+// Is256ColorsSupported returns true if 256 colors are supported by terminal
 func Is256ColorsSupported() bool {
 	if isColorsSupportChecked {
 		return isColors256Supported
