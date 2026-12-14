@@ -23,7 +23,7 @@ import (
 	"github.com/essentialkaos/ek/v14/terminal"
 	"github.com/essentialkaos/ek/v14/terminal/tty"
 
-	linenoise "github.com/essentialkaos/go-linenoise/v3"
+	linenoise "github.com/essentialkaos/go-linenoise/v4"
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
