@@ -408,8 +408,22 @@ func installConfigurationFiles(app App) error {
 		return nil
 	}
 
+	var uid, gid int
+
+	// User is resolved before anything is written, so an invalid user name
+	// doesn't leave configuration files behind for the next install to skip
+	if app.User != "" {
+		user, err := system.LookupUser(app.User)
+
+		if err != nil {
+			return fmt.Errorf("can't get info about service user %q: %w", app.User, err)
+		}
+
+		uid, gid = user.UID, user.GID
+	}
+
 	for _, c := range app.Configs {
-		filePath := path.Clean(path.Join(configDir, c.Name))
+		filePath := path.Join(configDir, c.Name)
 
 		// Don't rewrite files
 		if len(c.Data) == 0 || fsutil.IsExist(filePath) {
@@ -429,7 +443,7 @@ func installConfigurationFiles(app App) error {
 		}
 
 		if app.User != "" {
-			err = setConfigOwner(filePath, app.User)
+			err = setConfigOwner(filePath, uid, gid)
 
 			if err != nil {
 				return err
@@ -442,16 +456,14 @@ func installConfigurationFiles(app App) error {
 
 // setConfigOwner makes given user the owner of the configuration file, so the
 // service running as this user can read and modify it
-func setConfigOwner(file, userName string) error {
-	user, err := system.LookupUser(userName)
+func setConfigOwner(file string, uid, gid int) error {
+	err := chownFunc(file, uid, gid)
 
 	if err != nil {
-		return fmt.Errorf("can't get info about user %q: %w", userName, err)
-	}
+		// The file was created by the current install, and cleanup errors are
+		// ignored because the original error is returned
+		_ = os.Remove(file)
 
-	err = chownFunc(file, user.UID, user.GID)
-
-	if err != nil {
 		return fmt.Errorf("can't set ownership for configuration file %q: %w", file, err)
 	}
 
