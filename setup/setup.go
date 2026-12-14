@@ -359,16 +359,16 @@ func installConfigurationFiles(app App) error {
 	return nil
 }
 
-// uninstallConfigurationFiles removes all configuration files
+// uninstallConfigurationFiles removes configuration files created by this package
 func uninstallConfigurationFiles(app App) error {
-	if len(app.Configs) == 0 {
-		return nil
-	}
-
 	for _, c := range app.Configs {
-		filePath := path.Clean(path.Join(configDir, c.Name))
+		if len(c.Data) == 0 {
+			continue
+		}
 
-		if !fsutil.IsExist(filePath) {
+		filePath := path.Join(configDir, c.Name)
+
+		if !isUnchangedConfig(filePath, c.Data) {
 			continue
 		}
 
@@ -380,6 +380,17 @@ func uninstallConfigurationFiles(app App) error {
 	}
 
 	return nil
+}
+
+// isUnchangedConfig returns true if file exists and contains exactly the given data
+func isUnchangedConfig(file string, data []byte) bool {
+	fileData, err := os.ReadFile(file)
+
+	if err != nil {
+		return false
+	}
+
+	return bytes.Equal(fileData, data)
 }
 
 // createServiceFile creates systemd service file
