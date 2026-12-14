@@ -181,12 +181,10 @@ func getBinaryInfo() binaryInfo {
 
 // checkForInstall checks if app can be installed
 func checkForInstall(app App, bin binaryInfo) error {
-	if len(app.Configs) != 0 {
-		for _, c := range app.Configs {
-			if strings.Contains(c.Name, "/") {
-				return fmt.Errorf("configuration file name %q is invalid", c.Name)
-			}
-		}
+	err := checkConfigs(app)
+
+	if err != nil {
+		return err
 	}
 
 	if app.ReloadSignal != "" {
@@ -232,12 +230,10 @@ func checkForInstall(app App, bin binaryInfo) error {
 
 // checkForUninstall checks if app can be uninstalled
 func checkForUninstall(app App, bin binaryInfo) error {
-	if len(app.Configs) != 0 {
-		for _, c := range app.Configs {
-			if strings.Contains(c.Name, "/") {
-				return fmt.Errorf("configuration file name %q is invalid", c.Name)
-			}
-		}
+	err := checkConfigs(app)
+
+	if err != nil {
+		return err
 	}
 
 	if !bin.IsBinInstalled() {
@@ -267,6 +263,19 @@ func checkForUninstall(app App, bin binaryInfo) error {
 
 		if !isGenerated {
 			return fmt.Errorf("can't uninstall systemd unit, it wasn't created by app")
+		}
+	}
+
+	return nil
+}
+
+// checkConfigs checks if all configuration file names are valid
+func checkConfigs(app App) error {
+	for _, c := range app.Configs {
+		// Empty names, current/parent directory links and any name with a path
+		// separator resolve to a directory instead of a file in the config dir
+		if c.Name == "" || c.Name == "." || c.Name == ".." || strings.Contains(c.Name, "/") {
+			return fmt.Errorf("configuration file name %q is invalid", c.Name)
 		}
 	}
 
