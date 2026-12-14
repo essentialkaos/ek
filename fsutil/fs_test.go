@@ -719,11 +719,11 @@ func (s *FSSuite) TestWriteAtomic(c *check.C) {
 	c.Assert(WriteAtomic(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't create temporary file: Error1`)
 	createTempFunc = os.CreateTemp
 
-	chmodFunc = func(f string, m os.FileMode) error {
+	chmodFileFunc = func(f *os.File, m os.FileMode) error {
 		return fmt.Errorf("Error2")
 	}
 	c.Assert(WriteAtomic(tmpFile2, []byte("TEST4\n")), check.ErrorMatches, `can't set permissions for temporary file: Error2`)
-	chmodFunc = os.Chmod
+	chmodFileFunc = (*os.File).Chmod
 
 	renameFunc = func(oldpath, newpath string) error {
 		return fmt.Errorf("Error3")
@@ -851,11 +851,11 @@ func (s *FSSuite) TestCopyFileAtomic(c *check.C) {
 	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2), check.ErrorMatches, `can't copy file to temporary file: Error3`)
 	ioCopyFunc = io.Copy
 
-	chmodFunc = func(f string, m os.FileMode) error {
+	chmodFileFunc = func(f *os.File, m os.FileMode) error {
 		return fmt.Errorf("Error4")
 	}
 	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2), check.ErrorMatches, `can't set permissions for temporary file: Error4`)
-	chmodFunc = os.Chmod
+	chmodFileFunc = (*os.File).Chmod
 
 	// Target file must not be modified and temporary files must be removed on error
 	renameFunc = func(oldpath, newpath string) error {
@@ -928,6 +928,18 @@ func (s *FSSuite) TestCopyAttr(c *check.C) {
 }
 
 func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
+	// Mode and ownership are set through a file descriptor, so the open is
+	// stubbed with a real descriptor to a temporary file
+	tmpFile := c.MkDir() + "/test.file"
+
+	c.Assert(os.WriteFile(tmpFile, []byte("X"), 0644), check.IsNil)
+
+	openFileFunc = func(name string, flag int, perm os.FileMode) (*os.File, error) {
+		return os.Open(tmpFile)
+	}
+
+	defer func() { openFileFunc = os.OpenFile }()
+
 	modeFunc = func(f string) os.FileMode { return 0644 }
 	ownerFunc = func(f string) (int, int, error) { return 1, 1, nil }
 	timesFunc = func(f string) (time.Time, time.Time, time.Time, error) {
@@ -940,10 +952,10 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 		}
 		return 0644
 	}
-	chmodFunc = func(f string, m os.FileMode) error { return fmt.Errorf("Error1") }
+	chmodFileFunc = func(f *os.File, m os.FileMode) error { return fmt.Errorf("Error1") }
 	c.Assert(copyAttributes("/source", "/target"), check.ErrorMatches, `Error1`)
 	modeFunc = func(f string) os.FileMode { return 0644 }
-	chmodFunc = os.Chmod
+	chmodFileFunc = (*os.File).Chmod
 
 	ownerFunc = func(f string) (int, int, error) {
 		if f == "/source" {
@@ -951,10 +963,10 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 		}
 		return 2, 2, nil
 	}
-	chownFunc = func(name string, uid, gid int) error { return fmt.Errorf("Error2") }
+	chownFileFunc = func(f *os.File, uid, gid int) error { return fmt.Errorf("Error2") }
 	c.Assert(copyAttributes("/source", "/target"), check.ErrorMatches, `Error2`)
 	ownerFunc = func(f string) (int, int, error) { return 1, 1, nil }
-	chownFunc = os.Chown
+	chownFileFunc = (*os.File).Chown
 
 	timesFunc = func(f string) (time.Time, time.Time, time.Time, error) {
 		if f == "/source" {
@@ -1003,7 +1015,7 @@ func (s *FSSuite) TestMoveFile(c *check.C) {
 	c.Assert(MoveFile(tmpFile4, tmpDir3, 0644), check.IsNil)
 	c.Assert(moveFile(tmpFile1, tmpFile5, 0), check.IsNil)
 
-	c.Assert(moveFile("/not_exist_source", "/not_exist_target", 0644), check.ErrorMatches, `rename /not_exist_source /not_exist_target: no such file or directory`)
+	c.Assert(moveFile("/not_exist_source", "/not_exist_target", 0644), check.ErrorMatches, `open /not_exist_source: no such file or directory`)
 }
 
 func (s *FSSuite) TestCopyDir(c *check.C) {

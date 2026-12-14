@@ -26,8 +26,8 @@ const _DEFAULT_FILE_PERMS os.FileMode = 0644
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	chmodFunc      = os.Chmod
-	chownFunc      = os.Chown
+	chmodFileFunc  = (*os.File).Chmod
+	chownFileFunc  = (*os.File).Chown
 	chtimesFunc    = os.Chtimes
 	createTempFunc = os.CreateTemp
 	openFileFunc   = os.OpenFile
@@ -93,8 +93,13 @@ func CopyFile(from, to string, perms ...os.FileMode) error {
 // written file; optionally overriding the destination permissions; if dst is a
 // directory, the source filename is used
 //
-// Note that a symbolic link at the target path is replaced by a regular file
-// rather than followed
+// Note that the target directory must not be writable by untrusted users: the
+// temporary file name is predictable and the file is renamed by path, so anyone
+// able to replace entries in this directory can interfere with the operation
+//
+// Note that a symbolic link to a file at the target path is replaced by a
+// regular file rather than followed, while a symbolic link to a directory is
+// followed and the file is copied into the linked directory
 func CopyFileAtomic(from, to string, perms ...os.FileMode) error {
 	targetExist := IsExist(to)
 
@@ -287,6 +292,10 @@ func CountLines(file string) (int, error) {
 // renamed to the target path, so readers never see a partially written file; if
 // the file already exists its permissions are preserved and perms are ignored,
 // otherwise perms are used (0644 by default)
+//
+// Note that the target directory must not be writable by untrusted users: the
+// temporary file name is predictable and the file is renamed by path, so anyone
+// able to replace entries in this directory can interfere with the operation
 func WriteAtomic(file string, data []byte, perms ...os.FileMode) error {
 	dir := path.Dir(file)
 
@@ -356,7 +365,9 @@ func copyFile(from, to string, perms os.FileMode) error {
 		return err
 	}
 
-	return chmodFunc(to, perms)
+	// Permissions are set through the descriptor, because chmod by path can be
+	// redirected to another file with a symbolic link
+	return chmodFileFunc(tfd, perms)
 }
 
 // copyFileAtomic copies file to a temporary file in the target directory, syncs
@@ -394,6 +405,14 @@ func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
 		return fmt.Errorf("can't copy file to temporary file: %w", err)
 	}
 
+	// Permissions are set through the descriptor, because chmod by path can be
+	// redirected to another file with a symbolic link
+	err = chmodFileFunc(fd, perms)
+
+	if err != nil {
+		return fmt.Errorf("can't set permissions for temporary file: %w", err)
+	}
+
 	err = fd.Sync()
 
 	if err != nil {
@@ -404,12 +423,6 @@ func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
 
 	if err != nil {
 		return fmt.Errorf("can't close temporary file: %w", err)
-	}
-
-	err = chmodFunc(tmpFile, perms)
-
-	if err != nil {
-		return fmt.Errorf("can't set permissions for temporary file: %w", err)
 	}
 
 	err = renameFunc(tmpFile, to)
@@ -462,22 +475,36 @@ func copyAttributes(from, to string) error {
 		return err
 	}
 
-	if fMode != tMode {
-		err = chmodFunc(to, fMode)
+	// Descriptor is opened only when mode or ownership must be changed, so
+	// they are set through it and can't be redirected to another file with a
+	// symbolic link
+	if fMode != tMode || fUID != tUID || fGID != tGID {
+		fd, err := openFileFunc(to, os.O_RDONLY, 0)
 
 		if err != nil {
 			return err
 		}
-	}
 
-	if fUID != tUID || fGID != tGID {
-		err = chownFunc(to, fUID, fGID)
+		defer fd.Close()
 
-		if err != nil {
-			return err
+		if fMode != tMode {
+			err = chmodFileFunc(fd, fMode)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		if fUID != tUID || fGID != tGID {
+			err = chownFileFunc(fd, fUID, fGID)
+
+			if err != nil {
+				return err
+			}
 		}
 	}
 
+	// Timestamps are set by path because there is no descriptor-based method
 	if fAtime != tAtime || fMtime != tMtime {
 		err = chtimesFunc(to, fAtime, fMtime)
 
@@ -493,7 +520,18 @@ func copyAttributes(from, to string) error {
 func moveFile(from, to string, perms os.FileMode) error {
 	from, to = path.Clean(from), path.Clean(to)
 
-	err := os.Rename(from, to)
+	// The descriptor is opened before the move and stays valid after it, so
+	// permissions are set through it and can't be redirected to another file
+	// with a symbolic link
+	fd, err := openFileFunc(from, os.O_RDONLY, 0)
+
+	if err != nil {
+		return err
+	}
+
+	defer fd.Close()
+
+	err = os.Rename(from, to)
 
 	if err != nil {
 		return err
@@ -503,7 +541,15 @@ func moveFile(from, to string, perms os.FileMode) error {
 		return nil
 	}
 
-	return chmodFunc(to, perms)
+	err = chmodFileFunc(fd, perms)
+
+	if err != nil {
+		// Error from the descriptor mentions the source path, but the file is
+		// already at the destination
+		return fmt.Errorf("can't set permissions for file %q: %w", to, err)
+	}
+
+	return nil
 }
 
 // copyDir copies directory content recursively to target directory
@@ -567,6 +613,14 @@ func writeAtomic(file string, data []byte, perms os.FileMode) (err error) {
 		return fmt.Errorf("can't write temporary file: %w", err)
 	}
 
+	// Permissions are set through the descriptor, because chmod by path can be
+	// redirected to another file with a symbolic link
+	err = chmodFileFunc(fd, perms)
+
+	if err != nil {
+		return fmt.Errorf("can't set permissions for temporary file: %w", err)
+	}
+
 	err = fd.Sync()
 
 	if err != nil {
@@ -577,12 +631,6 @@ func writeAtomic(file string, data []byte, perms os.FileMode) (err error) {
 
 	if err != nil {
 		return fmt.Errorf("can't close temporary file: %w", err)
-	}
-
-	err = chmodFunc(tmpFile, perms)
-
-	if err != nil {
-		return fmt.Errorf("can't set permissions for temporary file: %w", err)
 	}
 
 	err = renameFunc(tmpFile, file)
