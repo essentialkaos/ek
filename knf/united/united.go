@@ -46,7 +46,7 @@ type Mapping struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// DurationMod is type for duration modificator
+// DurationMod is type for duration modifier
 type DurationMod = knf.DurationMod
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -101,7 +101,7 @@ func Combine(config *knf.Config, mappings ...Mapping) error {
 }
 
 // CombineSimple applies mappings to combine knf properties, options, and environment
-// variables. This method creates simple mappings based on properties names.
+// variables. This method creates simple mappings based on property names.
 //
 // Note that the environment variable will be moved to config after combining (e.g.
 // won't be accessible with os.Getenv)

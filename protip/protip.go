@@ -109,7 +109,7 @@ func Show(force bool) bool {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// isValidTip validats tip
+// isValidTip validates tip
 func isValidTip(tip *Tip) bool {
 	if tip == nil || tip.Title == "" || tip.Message == "" {
 		return false

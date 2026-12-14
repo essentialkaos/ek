@@ -7,42 +7,42 @@ package log
 //                                                                                    //
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// // NilLogger is an ILogger-compatible logger that silently discards all messages
+// NilLogger is an ILogger-compatible logger that silently discards all messages
 type NilLogger struct{}
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Aux do nothing
+// Aux does nothing
 func (l *NilLogger) Aux(f string, a ...any) error {
 	return nil
 }
 
-// Debug do nothing
+// Debug does nothing
 func (l *NilLogger) Debug(f string, a ...any) error {
 	return nil
 }
 
-// Info do nothing
+// Info does nothing
 func (l *NilLogger) Info(f string, a ...any) error {
 	return nil
 }
 
-// Warn do nothing
+// Warn does nothing
 func (l *NilLogger) Warn(f string, a ...any) error {
 	return nil
 }
 
-// Error do nothing
+// Error does nothing
 func (l *NilLogger) Error(f string, a ...any) error {
 	return nil
 }
 
-// Crit do nothing
+// Crit does nothing
 func (l *NilLogger) Crit(f string, a ...any) error {
 	return nil
 }
 
-// Print do nothing
+// Print does nothing
 func (l *NilLogger) Print(level uint8, f string, a ...any) error {
 	return nil
 }

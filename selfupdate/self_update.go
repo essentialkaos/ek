@@ -101,7 +101,7 @@ type Update struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// ecdsaSignature contain ECDSA signature data
+// ecdsaSignature contains ECDSA signature data
 type ecdsaSignature struct {
 	R *big.Int
 	S *big.Int

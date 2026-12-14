@@ -152,10 +152,10 @@ func (s *ValidatorSuite) TestBasicValidators(c *check.C) {
 	c.Assert(errs[0].Error(), check.Equals, "property boolean:test5 must be set")
 	c.Assert(errs[1].Error(), check.Equals, "property integer:test1 can't be less than 10")
 	c.Assert(errs[2].Error(), check.Equals, "property integer:test1 can't be greater than 3")
-	c.Assert(errs[3].Error(), check.Equals, "property integer:test1 can't be equal 5")
+	c.Assert(errs[3].Error(), check.Equals, "property integer:test1 can't be equal to 5")
 	c.Assert(errs[4].Error(), check.Equals, "validator validators.Greater doesn't support input with type <string> for checking integer:test1 property")
-	c.Assert(errs[5].Error(), check.Equals, "property integer:test1 doesn't contains any valid value")
-	c.Assert(errs[6].Error(), check.Equals, "property integer:test1 doesn't contains any valid value")
+	c.Assert(errs[5].Error(), check.Equals, "property integer:test1 doesn't contain any valid value")
+	c.Assert(errs[6].Error(), check.Equals, "property integer:test1 doesn't contain any valid value")
 	c.Assert(errs[7].Error(), check.Equals, `property string:test3 must have prefix "AB"`)
 	c.Assert(errs[8].Error(), check.Equals, `property string:test3 must have suffix "CD"`)
 	c.Assert(errs[9].Error(), check.Equals, "property string:test1 value can't be longer than 3 symbols")
@@ -237,11 +237,11 @@ func (s *ValidatorSuite) TestBasicValidators(c *check.C) {
 	c.Assert(InRange(cfg, "test:integer", Range{1.0, true}).Error(), check.Equals, "validator validators.InRange doesn't support type <bool> for 'Range.To' value")
 	c.Assert(InRange(cfg, "test:empty", Range{1.0, 100.0}), check.IsNil)
 
-	c.Assert(NotEquals(cfg, "test:empty", "").Error(), check.Equals, `property test:empty can't be equal ""`)
-	c.Assert(NotEquals(cfg, "test:string", "test").Error(), check.Equals, `property test:string can't be equal "test"`)
-	c.Assert(NotEquals(cfg, "test:integer", 10).Error(), check.Equals, "property test:integer can't be equal 10")
-	c.Assert(NotEquals(cfg, "test:float", 10.0).Error(), check.Equals, "property test:float can't be equal 10.000000")
-	c.Assert(NotEquals(cfg, "test:boolean", false).Error(), check.Equals, "property test:boolean can't be equal false")
+	c.Assert(NotEquals(cfg, "test:empty", "").Error(), check.Equals, `property test:empty can't be equal to ""`)
+	c.Assert(NotEquals(cfg, "test:string", "test").Error(), check.Equals, `property test:string can't be equal to "test"`)
+	c.Assert(NotEquals(cfg, "test:integer", 10).Error(), check.Equals, "property test:integer can't be equal to 10")
+	c.Assert(NotEquals(cfg, "test:float", 10.0).Error(), check.Equals, "property test:float can't be equal to 10.000000")
+	c.Assert(NotEquals(cfg, "test:boolean", false).Error(), check.Equals, "property test:boolean can't be equal to false")
 
 	c.Assert(NotEquals(cfg, "test:empty", "1"), check.IsNil)
 	c.Assert(NotEquals(cfg, "test:string", "testtest"), check.IsNil)
@@ -254,10 +254,10 @@ func (s *ValidatorSuite) TestBasicValidators(c *check.C) {
 	c.Assert(NotEquals(cfg, "test:boolean", true), check.IsNil)
 
 	c.Assert(SetToAny(cfg, "test:string", []string{"A", "B", "test"}), check.IsNil)
-	c.Assert(SetToAny(cfg, "test:string", []string{"A", "B"}).Error(), check.Equals, "property test:string doesn't contains any valid value")
+	c.Assert(SetToAny(cfg, "test:string", []string{"A", "B"}).Error(), check.Equals, "property test:string doesn't contain any valid value")
 
 	c.Assert(SetToAnyIgnoreCase(cfg, "test:string", []string{"A", "B", "TEST"}), check.IsNil)
-	c.Assert(SetToAnyIgnoreCase(cfg, "test:string", []string{"A", "B"}).Error(), check.Equals, "property test:string doesn't contains any valid value")
+	c.Assert(SetToAnyIgnoreCase(cfg, "test:string", []string{"A", "B"}).Error(), check.Equals, "property test:string doesn't contain any valid value")
 
 	c.Assert(SetToAny(cfg, "test:string", float32(1.1)), check.ErrorMatches, "validator validators..* doesn't support input with type <float32> for checking test:string property")
 	c.Assert(SetToAnyIgnoreCase(cfg, "test:string", float32(1.1)), check.ErrorMatches, "validator validators..* doesn't support input with type <float32> for checking test:string property")

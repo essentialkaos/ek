@@ -1,4 +1,4 @@
-// Package pkgs provides methods for collecting information about used dependencies
+// Package deps provides methods for collecting information about used dependencies
 package deps
 
 // ////////////////////////////////////////////////////////////////////////////////// //

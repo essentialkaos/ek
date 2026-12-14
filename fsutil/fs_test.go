@@ -586,7 +586,7 @@ func (s *FSSuite) TestCheckPerms(c *check.C) {
 
 	c.Assert(ValidatePerms("", tmpFile), check.Equals, ErrEmptyPerms)
 	c.Assert(ValidatePerms("FR", ""), check.Equals, ErrEmptyPath)
-	c.Assert(ValidatePerms("FR", "/not_exist"), check.ErrorMatches, "file /not_exist doesn't exist or not accessible")
+	c.Assert(ValidatePerms("FR", "/not_exist"), check.ErrorMatches, "file /not_exist doesn't exist or is not accessible")
 
 	c.Assert(ValidatePerms("F", tmpDir), check.ErrorMatches, ".* is not a file")
 	c.Assert(ValidatePerms("D", tmpFile), check.ErrorMatches, ".* is not a directory")
@@ -596,12 +596,12 @@ func (s *FSSuite) TestCheckPerms(c *check.C) {
 	c.Assert(ValidatePerms("B", tmpFile), check.ErrorMatches, ".* is not a block device")
 	c.Assert(ValidatePerms("C", tmpFile), check.ErrorMatches, ".* is not a character device")
 
-	c.Assert(ValidatePerms("XFR", "/_unknown_").Error(), check.Equals, "file /_unknown_ doesn't exist or not accessible")
-	c.Assert(ValidatePerms("XDR", "/_unknown_").Error(), check.Equals, "directory /_unknown_ doesn't exist or not accessible")
-	c.Assert(ValidatePerms("XBR", "/_unknown_").Error(), check.Equals, "block device /_unknown_ doesn't exist or not accessible")
-	c.Assert(ValidatePerms("XCR", "/_unknown_").Error(), check.Equals, "character device /_unknown_ doesn't exist or not accessible")
-	c.Assert(ValidatePerms("XLR", "/_unknown_").Error(), check.Equals, "link /_unknown_ doesn't exist or not accessible")
-	c.Assert(ValidatePerms("XR", "/_unknown_").Error(), check.Equals, "object /_unknown_ doesn't exist or not accessible")
+	c.Assert(ValidatePerms("XFR", "/_unknown_").Error(), check.Equals, "file /_unknown_ doesn't exist or is not accessible")
+	c.Assert(ValidatePerms("XDR", "/_unknown_").Error(), check.Equals, "directory /_unknown_ doesn't exist or is not accessible")
+	c.Assert(ValidatePerms("XBR", "/_unknown_").Error(), check.Equals, "block device /_unknown_ doesn't exist or is not accessible")
+	c.Assert(ValidatePerms("XCR", "/_unknown_").Error(), check.Equals, "character device /_unknown_ doesn't exist or is not accessible")
+	c.Assert(ValidatePerms("XLR", "/_unknown_").Error(), check.Equals, "link /_unknown_ doesn't exist or is not accessible")
+	c.Assert(ValidatePerms("XR", "/_unknown_").Error(), check.Equals, "object /_unknown_ doesn't exist or is not accessible")
 
 	c.Assert(ValidatePerms("W", tmpFile), check.IsNil)
 	c.Assert(ValidatePerms("R", tmpFile), check.IsNil)
@@ -662,6 +662,79 @@ func (s *FSSuite) TestCountLines(c *check.C) {
 	c.Assert(n, check.Equals, 4)
 }
 
+// readTestFile returns the content of the given file as a string
+func readTestFile(c *check.C, file string) string {
+	data, err := os.ReadFile(file)
+	c.Assert(err, check.IsNil)
+
+	return string(data)
+}
+
+// countDirEntries returns the number of entries in the given directory
+func countDirEntries(c *check.C, dir string) int {
+	entries, err := os.ReadDir(dir)
+	c.Assert(err, check.IsNil)
+
+	return len(entries)
+}
+
+func (s *FSSuite) TestWrite(c *check.C) {
+	tmpDir1 := c.MkDir()
+	tmpDir2 := c.MkDir()
+	tmpDir3 := c.MkDir()
+	tmpFile1 := tmpDir1 + "/test1.file"
+	tmpFile2 := tmpDir1 + "/test2.file"
+	tmpFile3 := tmpDir2 + "/test3.file"
+	tmpSubDir := tmpDir1 + "/subdir"
+
+	c.Assert(os.Mkdir(tmpSubDir, 0755), check.IsNil)
+	c.Assert(os.WriteFile(tmpFile3, []byte("TEST\n"), 0444), check.IsNil)
+	c.Assert(os.Chmod(tmpDir3, 0500), check.IsNil)
+
+	c.Assert(Write("", []byte("TEST\n")), check.Equals, ErrEmptyPath)
+	c.Assert(Write("/not_exist/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory "/not_exist" does not exist`)
+	c.Assert(Write(tmpDir3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory ".*" is not writable`)
+	c.Assert(Write(tmpFile3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/test3.file" is not a directory`)
+	c.Assert(Write(tmpSubDir, []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/subdir" is a directory`)
+	c.Assert(Write(tmpFile3, []byte("TEST\n")), check.ErrorMatches, `can't write file: target file ".*/test3.file" is not writable`)
+
+	c.Assert(Write(tmpFile1, []byte("TEST1\n"), 0600), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST1\n")
+	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
+
+	c.Assert(Write(tmpFile2, []byte("TEST2\n")), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST2\n")
+	c.Assert(GetMode(tmpFile2), check.Equals, os.FileMode(0644))
+
+	c.Assert(Write(tmpFile1, []byte("TEST3\n"), 0644), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST3\n")
+	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
+
+	// Temporary files must not be left in the target directory
+	c.Assert(countDirEntries(c, tmpDir1), check.Equals, 3)
+
+	createTempFunc = func(dir, pattern string) (*os.File, error) {
+		return nil, fmt.Errorf("Error1")
+	}
+	c.Assert(Write(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't create temporary file: Error1`)
+	createTempFunc = os.CreateTemp
+
+	chmodFunc = func(f string, m os.FileMode) error {
+		return fmt.Errorf("Error2")
+	}
+	c.Assert(Write(tmpFile2, []byte("TEST4\n")), check.ErrorMatches, `can't set permissions for temporary file: Error2`)
+	chmodFunc = os.Chmod
+
+	renameFunc = func(oldpath, newpath string) error {
+		return fmt.Errorf("Error3")
+	}
+	c.Assert(Write(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't rename temporary file: Error3`)
+	renameFunc = os.Rename
+
+	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST3\n")
+	c.Assert(countDirEntries(c, tmpDir1), check.Equals, 3)
+}
+
 func (s *FSSuite) TestCopyFile(c *check.C) {
 	tmpDir1 := c.MkDir()
 	tmpDir2 := c.MkDir()
@@ -679,10 +752,10 @@ func (s *FSSuite) TestCopyFile(c *check.C) {
 
 	c.Assert(CopyFile("", tmpFile2), check.ErrorMatches, `can't copy file: source file can't be blank`)
 	c.Assert(CopyFile(tmpFile1, ""), check.ErrorMatches, `can't copy file: target file can't be blank`)
-	c.Assert(CopyFile("/not_exist", tmpFile2), check.ErrorMatches, `can't copy file: file "/not_exist" does not exists`)
+	c.Assert(CopyFile("/not_exist", tmpFile2), check.ErrorMatches, `can't copy file: file "/not_exist" does not exist`)
 	c.Assert(CopyFile(tmpDir1, tmpFile2), check.ErrorMatches, `can't copy file: file ".*" is not a regular file`)
 	c.Assert(CopyFile(tmpFile3, tmpFile2), check.ErrorMatches, `can't copy file: file ".*/test3.file" is not readable`)
-	c.Assert(CopyFile(tmpFile1, "/not_exist/test.file"), check.ErrorMatches, `can't copy file: directory "/not_exist" does not exists`)
+	c.Assert(CopyFile(tmpFile1, "/not_exist/test.file"), check.ErrorMatches, `can't copy file: directory "/not_exist" does not exist`)
 	c.Assert(CopyFile(tmpFile1, tmpDir3+"/test.file"), check.ErrorMatches, `can't copy file: directory ".*" is not writable`)
 	c.Assert(CopyFile(tmpFile1, tmpFile3), check.ErrorMatches, `can't copy file: target file ".*/test3.file" is not writable`)
 
@@ -734,8 +807,8 @@ func (s *FSSuite) TestCopyAttr(c *check.C) {
 
 	c.Assert(CopyAttr("", tmpFile2), check.ErrorMatches, `can't copy attributes: source object can't be blank`)
 	c.Assert(CopyAttr(tmpFile1, ""), check.ErrorMatches, `can't copy attributes: target object can't be blank`)
-	c.Assert(CopyAttr("/not_exist_source", tmpFile2), check.ErrorMatches, `can't copy attributes: "/not_exist_source" does not exists`)
-	c.Assert(CopyAttr(tmpFile1, "/not_exist_target"), check.ErrorMatches, `can't copy attributes: "/not_exist_target" does not exists`)
+	c.Assert(CopyAttr("/not_exist_source", tmpFile2), check.ErrorMatches, `can't copy attributes: "/not_exist_source" does not exist`)
+	c.Assert(CopyAttr(tmpFile1, "/not_exist_target"), check.ErrorMatches, `can't copy attributes: "/not_exist_target" does not exist`)
 	c.Assert(CopyAttr(tmpFile3, tmpFile2), check.ErrorMatches, `can't copy attributes: ".*/test3.file" is not readable`)
 	c.Assert(CopyAttr(tmpFile1, tmpFile3), check.ErrorMatches, `can't copy attributes: ".*/test3.file" is not writable`)
 
@@ -820,10 +893,10 @@ func (s *FSSuite) TestMoveFile(c *check.C) {
 
 	c.Assert(MoveFile("", tmpFile2), check.ErrorMatches, `can't move file: source file can't be blank`)
 	c.Assert(MoveFile(tmpFile1, ""), check.ErrorMatches, `can't move file: target file can't be blank`)
-	c.Assert(MoveFile("/not_exist_source", tmpFile2), check.ErrorMatches, `can't move file: file "/not_exist_source" does not exists`)
+	c.Assert(MoveFile("/not_exist_source", tmpFile2), check.ErrorMatches, `can't move file: file "/not_exist_source" does not exist`)
 	c.Assert(MoveFile(tmpDir, tmpFile2), check.ErrorMatches, `can't move file: file ".*" is not a regular file`)
 	c.Assert(MoveFile(tmpFile3, tmpFile2), check.ErrorMatches, `can't move file: file ".*/test3.file" is not readable`)
-	c.Assert(MoveFile(tmpFile1, "/not_exist/file.test"), check.ErrorMatches, `can't move file: directory "/not_exist" does not exists`)
+	c.Assert(MoveFile(tmpFile1, "/not_exist/file.test"), check.ErrorMatches, `can't move file: directory "/not_exist" does not exist`)
 	c.Assert(MoveFile(tmpFile1, tmpDir2+"/file.test"), check.ErrorMatches, `can't move file: directory ".*" is not writable`)
 
 	c.Assert(MoveFile(tmpFile1, tmpFile2), check.IsNil)
@@ -872,7 +945,7 @@ func (s *FSSuite) TestCopyDir(c *check.C) {
 
 	c.Assert(CopyDir("", targetDir), check.ErrorMatches, `can't copy directory: source directory can't be blank`)
 	c.Assert(CopyDir(sourceDir, ""), check.ErrorMatches, `can't copy directory: target directory can't be blank`)
-	c.Assert(CopyDir(sourceDir+"1", targetDir), check.ErrorMatches, `can't copy directory: directory ".*" does not exists`)
+	c.Assert(CopyDir(sourceDir+"1", targetDir), check.ErrorMatches, `can't copy directory: directory ".*" does not exist`)
 	c.Assert(CopyDir(tmpFile1, targetDir), check.ErrorMatches, `can't copy directory: target ".*/test1.file" is not a directory`)
 	c.Assert(CopyDir(tmpDir5, targetDir), check.ErrorMatches, `can't copy directory: directory ".*/test5" is not readable`)
 	c.Assert(CopyDir(tmpDir1, tmpFile2), check.ErrorMatches, `can't copy directory: target ".*/test2/test2.file" is not a directory`)

@@ -12,7 +12,7 @@ import "github.com/essentialkaos/ek/v14/support"
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Collect collect info about packages
+// Collect collects info about packages
 func Collect(pkgs ...string) []support.Pkg {
 	return nil
 }

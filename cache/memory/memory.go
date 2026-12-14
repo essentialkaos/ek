@@ -200,7 +200,7 @@ func (c *Cache) Get(key string) any {
 	return item
 }
 
-// GetWithExpiration returns item expiration date
+// GetExpiration returns item expiration date
 func (c *Cache) GetExpiration(key string) time.Time {
 	if c == nil {
 		return time.Time{}

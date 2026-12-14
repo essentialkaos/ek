@@ -77,14 +77,37 @@ func (s *ManSuite) TestSynopsisGenerator(c *C) {
 
 	info.AddOption("t:test1", "Test1")
 	info.AddOption("T:test2", "Test2", "data")
+	info.AddOption("o:test3", "Test3", "?data")
 
 	info.AddCommand("test", "Test")
 
 	synopsis := ".SH SYNOPSIS\n.sp\n.nf\n"
-	synopsis += ".B testapp [\\fB\\-\\-test1\\fR] [\\fB\\-\\-test2\\fR=\\fIDATA\\fR] [\\fBCOMMAND\\fR] \\fIargs\\fR\n"
+	synopsis += ".B testapp [\\fB\\-\\-test1\\fR] [\\fB\\-\\-test2\\fR=\\fIDATA\\fR] [\\fB\\-\\-test3\\fR[=\\fIDATA\\fR]] [\\fBCOMMAND\\fR] \\fIargs\\fR\n"
 	synopsis += ".fi\n.sp\n"
 
 	var buf bytes.Buffer
+	genSynopsis(&buf, info)
+
+	c.Assert(buf.String(), Equals, synopsis)
+
+	info = usage.NewInfo("testapp", "file", "?mode")
+
+	synopsis = ".SH SYNOPSIS\n.sp\n.nf\n"
+	synopsis += ".B testapp \\fIfile\\fR [\\fImode\\fR]\n"
+	synopsis += ".fi\n.sp\n"
+
+	buf.Reset()
+	genSynopsis(&buf, info)
+
+	c.Assert(buf.String(), Equals, synopsis)
+
+	info = usage.NewInfo("testapp", "a", "b", "c")
+
+	synopsis = ".SH SYNOPSIS\n.sp\n.nf\n"
+	synopsis += ".B testapp \\fIa\\fR \\fIb\\fR \\fIc\\fR\n"
+	synopsis += ".fi\n.sp\n"
+
+	buf.Reset()
 	genSynopsis(&buf, info)
 
 	c.Assert(buf.String(), Equals, synopsis)
@@ -119,10 +142,12 @@ func (s *ManSuite) TestOptionsGenerator(c *C) {
 
 	info.AddOption("t:test1", "Test1")
 	info.AddOption("T:test2", "Test2", "data")
+	info.AddOption("o:test3", "Test3", "?data")
 
 	options := ".SH OPTIONS\n"
 	options += ".TP\n.BR \\-t \", \" \\-\\-test1\nTest1\n"
 	options += ".TP\n.BR \\-T \", \" \\-\\-test2\\fR=\\fIDATA\\fR\nTest2\n"
+	options += ".TP\n.BR \\-o \", \" \\-\\-test3\\fR[=\\fIDATA\\fR]\nTest3\n"
 
 	genOptions(&buf, info)
 
@@ -142,13 +167,15 @@ func (s *ManSuite) TestCommandsGenerator(c *C) {
 	info.AddCommand("test2", "Test2 command", "arg1")
 	info.AddGroup("Group2")
 	info.AddCommand("test3", "Test3 command", "?arg1")
+	info.AddCommand("test4", "Test4 command", "arg1", "?arg2")
 
 	commands := ".SH COMMANDS\n"
 	commands += ".SS Commands\n.TP\n.B test1\nTest1 command\n"
 	commands += ".SS Group1\n"
 	commands += ".TP\n.B test2 \\fIarg1\\fP\nTest2 command\n"
 	commands += ".SS Group2\n"
-	commands += ".TP\n.B test3 \\fRarg1\\fP\nTest3 command\n"
+	commands += ".TP\n.B test3 [\\fIarg1\\fP]\nTest3 command\n"
+	commands += ".TP\n.B test4 \\fIarg1\\fP [\\fIarg2\\fP]\nTest4 command\n"
 
 	genCommands(&buf, info)
 

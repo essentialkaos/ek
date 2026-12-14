@@ -49,8 +49,8 @@ var (
 	// ErrEmptyPath is returned by methods when the given path is empty and cannot be used
 	ErrEmptyPath = errors.New("path is empty")
 
-	// ErrEmptyPerms is returned by methods when the given permissions is empty
-	ErrEmptyPerms = errors.New("permissions is empty")
+	// ErrEmptyPerms is returned by methods when the given permissions are empty
+	ErrEmptyPerms = errors.New("permissions are empty")
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -180,18 +180,18 @@ func ValidatePerms(perms, path string) error {
 	if err != nil {
 		switch {
 		case strings.ContainsRune(perms, 'F'):
-			return fmt.Errorf("file %s doesn't exist or not accessible", path)
+			return fmt.Errorf("file %s doesn't exist or is not accessible", path)
 		case strings.ContainsRune(perms, 'D'):
-			return fmt.Errorf("directory %s doesn't exist or not accessible", path)
+			return fmt.Errorf("directory %s doesn't exist or is not accessible", path)
 		case strings.ContainsRune(perms, 'B'):
-			return fmt.Errorf("block device %s doesn't exist or not accessible", path)
+			return fmt.Errorf("block device %s doesn't exist or is not accessible", path)
 		case strings.ContainsRune(perms, 'C'):
-			return fmt.Errorf("character device %s doesn't exist or not accessible", path)
+			return fmt.Errorf("character device %s doesn't exist or is not accessible", path)
 		case strings.ContainsRune(perms, 'L'):
-			return fmt.Errorf("link %s doesn't exist or not accessible", path)
+			return fmt.Errorf("link %s doesn't exist or is not accessible", path)
 		}
 
-		return fmt.Errorf("object %s doesn't exist or not accessible", path)
+		return fmt.Errorf("object %s doesn't exist or is not accessible", path)
 	}
 
 	user, err := getCurrentUser()

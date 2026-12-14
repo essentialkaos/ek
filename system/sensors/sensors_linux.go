@@ -1,6 +1,6 @@
 //go:build linux
 
-// Package sensors provide methods for collecting sensors information
+// Package sensors provides methods for collecting sensors information
 package sensors
 
 // ////////////////////////////////////////////////////////////////////////////////// //

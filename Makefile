@@ -115,7 +115,7 @@ fmt: ## Format source code with gofmt
 
 vet: ## Runs 'go vet' over sources
 	@echo "[36;1mRunning 'go vet' over sources…[0m"
-	@go vet -composites=false -printfuncs=LPrintf,TLPrintf,TPrintf,log.Debug,log.Info,log.Warn,log.Error,log.Critical,log.Print ./...
+	@go vet -tags=unit -composites=false -printfuncs=LPrintf,TLPrintf,TPrintf,log.Debug,log.Info,log.Warn,log.Error,log.Critical,log.Print ./...
 
 help: ## Show this info
 	@echo -e '\n\033[1mTargets:\033[0m\n'

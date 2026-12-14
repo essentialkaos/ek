@@ -14,7 +14,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/essentialkaos/depsy"
-	"github.com/essentialkaos/go-linenoise/v3"
+	"github.com/essentialkaos/go-linenoise/v4"
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //

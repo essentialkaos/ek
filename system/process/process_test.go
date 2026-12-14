@@ -175,7 +175,7 @@ func (s *ProcessSuite) TestGetMemInfo(c *C) {
 	info, err = GetMemInfo(10000)
 
 	c.Assert(err, NotNil)
-	c.Assert(err.Error(), Equals, `invalid status data: VmPeak+VmSize is equals to 0`)
+	c.Assert(err.Error(), Equals, `invalid status data: VmPeak+VmSize equals 0`)
 	c.Assert(info, IsNil)
 
 	procFS = "/proc"

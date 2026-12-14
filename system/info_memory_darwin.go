@@ -53,12 +53,12 @@ func GetMemUsage() (*MemUsage, error) {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// calculateMemUsage calculates memory usage using data from vm_stats
+// calculateMemUsage calculates memory usage using data from vm_stat
 func calculateMemUsage(pageSize, totalMem uint64) (*MemUsage, error) {
 	output, err := exec.Command("vm_stat").Output()
 
 	if err != nil {
-		return nil, fmt.Errorf("can't get output from vm_stats")
+		return nil, fmt.Errorf("can't get output from vm_stat")
 	}
 
 	buf := bytes.NewBuffer(output)

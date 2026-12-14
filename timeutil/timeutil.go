@@ -60,7 +60,7 @@ const (
 //	'%B' locale's full month name (e.g., January)
 //	'%c' locale's date and time (e.g., Thu Mar 3 23:05:25 2005)
 //	'%C' century; like %Y, except omit last two digits (e.g., 20)
-//	'%d' day of month (e.g, 01)
+//	'%d' day of month (e.g., 01)
 //	'%D' date; same as %m/%d/%y
 //	'%e' day of month, space padded
 //	'%F' full date; same as %Y-%m-%d
@@ -115,7 +115,7 @@ func Format(d time.Time, f string) string {
 	return output.String()
 }
 
-// ParseDuration parses duration in 1w2d3h5m6s format and return as seconds
+// ParseDuration parses duration in 1w2d3h5m6s format and returns seconds
 func ParseDuration(dur string, defMod ...rune) (time.Duration, error) {
 	if dur == "" {
 		return 0, nil
@@ -348,7 +348,7 @@ func PrevWorkday(t time.Time) time.Time {
 	}
 }
 
-// NextWeekend returns previous weekend
+// PrevWeekend returns previous weekend
 func PrevWeekend(t time.Time) time.Time {
 	for {
 		t = t.AddDate(0, 0, -1)

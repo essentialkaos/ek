@@ -72,7 +72,7 @@ func (h Headers) Has(name string) bool {
 	return false
 }
 
-// Delete deletes parameter with given name
+// Delete deletes header with given name
 func (h Headers) Delete(name string) bool {
 	if h == nil || name == "" {
 		return false
@@ -90,7 +90,7 @@ func (h Headers) Delete(name string) bool {
 	return false
 }
 
-// DeleteIf deletes parameter with given name if condition is true
+// DeleteIf deletes header with given name if condition is true
 func (h Headers) DeleteIf(cond bool, name string) bool {
 	if h == nil || name == "" || !cond {
 		return false

@@ -26,22 +26,22 @@ var (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Read reads and decode JSON file
+// Read reads and decodes JSON file
 func Read(file string, v any) error {
 	return readFile(file, v, false)
 }
 
-// ReadGz reads and decode gzipped JSON file
+// ReadGz reads and decodes gzipped JSON file
 func ReadGz(file string, v any) error {
 	return readFile(file, v, true)
 }
 
-// Write encodes data to JSON and save it to file
+// Write encodes data to JSON and saves it to file
 func Write(file string, v any, perms ...os.FileMode) error {
 	return writeFile(file, v, perms, false)
 }
 
-// Write encodes data to gzipped JSON and save it to file
+// Write encodes data to gzipped JSON and saves it to file
 func WriteGz(file string, v any, perms ...os.FileMode) error {
 	return writeFile(file, v, perms, true)
 }
@@ -64,7 +64,7 @@ func GzipLevel() int {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// readFile reads and decode JSON file
+// readFile reads and decodes JSON file
 func readFile(file string, v any, compress bool) error {
 	fd, err := os.Open(file)
 
@@ -81,7 +81,7 @@ func readFile(file string, v any, compress bool) error {
 	return fd.Close()
 }
 
-// readData reads and decode JSON data from io.ReadWriter
+// readData reads and decodes JSON data from io.ReadWriter
 func readData(r io.Reader, v any, compress bool) error {
 	var err error
 	var dr io.Reader
@@ -103,7 +103,7 @@ func readData(r io.Reader, v any, compress bool) error {
 	return json.NewDecoder(dr).Decode(v)
 }
 
-// writeFile encodes data to JSON and save it to file
+// writeFile encodes data to JSON and saves it to file
 func writeFile(file string, v any, perms []os.FileMode, compressed bool) error {
 	var perm os.FileMode = 0644
 

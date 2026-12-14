@@ -29,12 +29,12 @@ func LookupGroup(name string) (*Group, error) {
 	panic("UNSUPPORTED")
 }
 
-// ❗ IsUserExist checks if user exist on system or not
+// ❗ IsUserExist checks if user exists on system or not
 func IsUserExist(name string) bool {
 	panic("UNSUPPORTED")
 }
 
-// ❗ IsGroupExist checks if group exist on system or not
+// ❗ IsGroupExist checks if group exists on system or not
 func IsGroupExist(name string) bool {
 	panic("UNSUPPORTED")
 }
@@ -46,7 +46,7 @@ func (u *User) IsRoot() bool {
 	panic("UNSUPPORTED")
 }
 
-// ❗ IsSudo checks if it user over sudo command
+// ❗ IsSudo checks if the process is running under sudo
 func (u *User) IsSudo() bool {
 	panic("UNSUPPORTED")
 }

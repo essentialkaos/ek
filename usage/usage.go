@@ -119,7 +119,7 @@ type About struct {
 
 	Copyright string // Custom copyright prefix; defaults to "Copyright (C)"
 
-	ReleaseSeparator string // Separator between version and release (default: "-"
+	ReleaseSeparator string // Separator between version and release (default: "-")
 	DescSeparator    string // Separator between version and description (default: "-")
 
 	Environment Environment // Runtime environment dependencies shown below the version line

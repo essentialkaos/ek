@@ -58,7 +58,7 @@ type Option struct {
 	Alias     any     // Additional name(s) for the option; string or []string
 	Conflicts any     // Option name(s) that cannot be used together with this one; string or []string
 	Bound     any     // Option name(s) that must be set together with this one; string or []string
-	Mergeble  bool    // If true, repeated occurrences of the option are merged into one value
+	Mergeable bool    // If true, repeated occurrences of the option are merged into one value
 
 	set bool // indicates whether the option was explicitly set during parsing
 
@@ -609,8 +609,8 @@ func (v *Option) String() string {
 		result += fmt.Sprintf("Bound:%v ", formatOptionsList(v.Bound))
 	}
 
-	if v.Mergeble {
-		result += "Mergeble:Yes "
+	if v.Mergeable {
+		result += "Mergeable:Yes "
 	}
 
 	return strings.TrimRight(result, " ") + "}"
@@ -932,7 +932,7 @@ func updateOption(opt *Option, name, value string) error {
 
 // updateStringOption updates string option value
 func updateStringOption(opt *Option, value string) error {
-	if opt.set && opt.Mergeble {
+	if opt.set && opt.Mergeable {
 		opt.Value = valueToString(opt.Value) + MergeSymbol + value
 	} else {
 		opt.Value = value
@@ -966,7 +966,7 @@ func updateFloatOption(name string, opt *Option, value string) error {
 		resultFloat = floatValue
 	}
 
-	if opt.set && opt.Mergeble {
+	if opt.set && opt.Mergeable {
 		opt.Value = valueToFloat(opt.Value) + resultFloat
 	} else {
 		opt.Value = resultFloat
@@ -992,7 +992,7 @@ func updateIntOption(name string, opt *Option, value string) error {
 		resultInt = intValue
 	}
 
-	if opt.set && opt.Mergeble {
+	if opt.set && opt.Mergeable {
 		opt.Value = valueToInt(opt.Value) + resultInt
 	} else {
 		opt.Value = resultInt

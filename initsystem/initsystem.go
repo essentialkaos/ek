@@ -315,7 +315,7 @@ func validateServiceName(serviceName string) error {
 	return nil
 }
 
-// isValidServiceName returns false is given service name is invalid
+// isValidServiceName returns false if given service name is invalid
 func isValidServiceName(serviceName string) bool {
 	if serviceName == "" {
 		return false

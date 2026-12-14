@@ -32,7 +32,7 @@ func NewLimiter(rps float64) *Limiter {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Wait blocks current goroutine execution until next time slot become available
+// Wait blocks current goroutine execution until next time slot becomes available
 func (l *Limiter) Wait() {
 	if l == nil {
 		return

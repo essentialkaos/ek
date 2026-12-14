@@ -68,7 +68,7 @@ func ExampleParse() {
 		"I:int2":     {Type: INT, Min: 1, Max: 10},                   // Integer with limits
 		"f:float":    {Type: FLOAT, Value: 10.0},                     // Float
 		"b:boolean":  {Type: BOOL},                                   // Boolean
-		"m:merg":     {Type: STRING, Mergeble: true},                 // Mergeble options can be defined more than one time
+		"m:merg":     {Type: STRING, Mergeable: true},                // Mergeable options can be defined more than one time
 		"h:help":     {Type: BOOL, Alias: "u:usage about"},           // You can define argument aliases
 		"e:example":  {Conflicts: []string{"s:string", "S:string2"}}, // Option conflicts with string and string2 (options can't be set at same time)
 		"E:example2": {Bound: "int I:int2"},                          // Option bound with int and int2 (options must be set at same time)
@@ -175,7 +175,7 @@ func ExampleSplit() {
 	MergeSymbol = "\x00"
 
 	args, _ := Parse(Map{
-		"u:user":  {Mergeble: true},
+		"u:user":  {Mergeable: true},
 		"r:ratio": {Type: FLOAT},
 	})
 
@@ -391,7 +391,7 @@ func ExampleOptions_Split() {
 
 	// Add options
 	opts.AddMap(Map{
-		"u:user":  {Mergeble: true},
+		"u:user":  {Mergeable: true},
 		"r:ratio": {Type: FLOAT},
 	})
 

@@ -25,7 +25,7 @@ func GetSample(pid int) (ProcSample, error) {
 	panic("UNSUPPORTED")
 }
 
-// ❗ CalculateCPUUsage calculate CPU usage
+// ❗ CalculateCPUUsage calculates CPU usage
 func CalculateCPUUsage(s1, s2 ProcSample, duration time.Duration) float64 {
 	panic("UNSUPPORTED")
 }

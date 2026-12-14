@@ -35,7 +35,7 @@ Example of collecting maximum information about the application and system:
 	  WithKernel(kernel.Collect("vm.nr_hugepages*", "vm.swappiness")).
 	  Print()
 
-Also, you can't encode data to JSON/GOB and send it to your server instead of printing
+Also, you can encode data to JSON/GOB and send it to your server instead of printing
 it to the console.
 
 	info := support.Collect("TestApp", "12.3.4").
@@ -93,7 +93,7 @@ const (
 	CHECK_SKIP  CheckStatus = "skip"
 )
 
-// // ServiceStatus represents the current running state of a service
+// ServiceStatus represents the current running state of a service
 type ServiceStatus string
 
 const (
@@ -875,7 +875,7 @@ func (i *Info) printDependencies() {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// IsEmpty return true if slice is empty
+// IsEmpty returns true if slice is empty
 func (k EnvVars) IsEmpty() bool {
 	if len(k) == 0 {
 		return true
@@ -890,7 +890,7 @@ func (k EnvVars) IsEmpty() bool {
 	return true
 }
 
-// IsEmpty return true if slice is empty
+// IsEmpty returns true if slice is empty
 func (f FSInfos) IsEmpty() bool {
 	if len(f) == 0 {
 		return true
@@ -905,7 +905,7 @@ func (f FSInfos) IsEmpty() bool {
 	return true
 }
 
-// IsEmpty return true if slice is empty
+// IsEmpty returns true if slice is empty
 func (p Pkgs) IsEmpty() bool {
 	if len(p) == 0 {
 		return true
@@ -920,7 +920,7 @@ func (p Pkgs) IsEmpty() bool {
 	return true
 }
 
-// IsEmpty return true if slice is empty
+// IsEmpty returns true if slice is empty
 func (s Services) IsEmpty() bool {
 	if len(s) == 0 {
 		return true
@@ -935,7 +935,7 @@ func (s Services) IsEmpty() bool {
 	return true
 }
 
-// IsEmpty return true if slice is empty
+// IsEmpty returns true if slice is empty
 func (d Deps) IsEmpty() bool {
 	if len(d) == 0 {
 		return true
@@ -950,7 +950,7 @@ func (d Deps) IsEmpty() bool {
 	return true
 }
 
-// IsEmpty return true if slice is empty
+// IsEmpty returns true if slice is empty
 func (c Checks) IsEmpty() bool {
 	if len(c) == 0 {
 		return true

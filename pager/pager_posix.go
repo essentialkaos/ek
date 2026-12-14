@@ -147,7 +147,7 @@ func getPagerCommand(pager string) *exec.Cmd {
 	return exec.Command(pager)
 }
 
-// findPager tries to find pager an it options
+// findPager tries to find pager and its options
 func findPager() string {
 	_, err := exec.LookPath(binMore)
 

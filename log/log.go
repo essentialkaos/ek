@@ -378,7 +378,7 @@ func (l *Logger) Set(file string, perms os.FileMode) error {
 		return err
 	}
 
-	// Flush data if writer exist
+	// Flush data if writer exists
 	if l.w != nil {
 		l.w.Flush()
 		l.w = nil
@@ -783,7 +783,7 @@ func (l *Logger) isPrefixRequired(level uint8) bool {
 	return false
 }
 
-// flushDaemon periodically flashes buffered data
+// flushDaemon periodically flushes buffered data
 func (l *Logger) flushDaemon(interval time.Duration, stopChan <-chan struct{}) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

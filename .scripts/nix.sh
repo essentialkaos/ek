@@ -37,6 +37,9 @@ testPackages() {
     export EK_TEST_PORT=8080
   fi
 
+  # Enable cgo because terminal/input requires it
+  export CGO_ENABLED=1
+
   local has_errors os_flag cover_enabled package_dir
   local package_list=".scripts/packages.list"
 

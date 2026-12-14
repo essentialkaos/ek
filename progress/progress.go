@@ -116,7 +116,7 @@ type Settings struct {
 
 	// WindowSizeSec is the sliding window duration in seconds used by the passthru
 	// speed calculator
-	WindowSizeSec int64 // Window size for passtru reader
+	WindowSizeSec int64 // Window size for passthru reader
 
 	// IsSize controls value formatting: true renders values as byte sizes (KB/MB/GB),
 	// false renders them as plain numbers (K/M/B)
@@ -519,7 +519,7 @@ func (b *Bar) renderName() (string, int) {
 	return b.settings.NameColorTag + result + "{!}", len(result)
 }
 
-// renderPercentage returns parcentage text
+// renderPercentage returns percentage text
 func (b *Bar) renderPercentage() (string, int) {
 	var perc float64
 	var result string

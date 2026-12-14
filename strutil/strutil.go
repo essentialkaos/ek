@@ -253,7 +253,7 @@ func SuffixSize(str string, suffix rune) int {
 	return result
 }
 
-// ReplaceAll replaces every rune found in replset with the string to
+// ReplaceAll replaces every rune found in replset with the replacement string
 func ReplaceAll(source, replset, to string) string {
 	if source == "" {
 		return ""

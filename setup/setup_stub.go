@@ -49,7 +49,7 @@ func (app App) Install() error {
 	panic("UNSUPPORTED")
 }
 
-// ❗ Uninstall uninstall uninstalls application from the system
+// ❗ Uninstall uninstalls application from the system
 func (app App) Uninstall(full bool) error {
 	panic("UNSUPPORTED")
 }

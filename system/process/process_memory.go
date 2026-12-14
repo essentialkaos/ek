@@ -75,7 +75,7 @@ func GetMemInfo(pid int) (*MemInfo, error) {
 	}
 
 	if info.VmPeak+info.VmSize == 0 {
-		return nil, fmt.Errorf("invalid status data: VmPeak+VmSize is equals to 0")
+		return nil, fmt.Errorf("invalid status data: VmPeak+VmSize equals 0")
 	}
 
 	return info, s.Err()

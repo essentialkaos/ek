@@ -61,7 +61,7 @@ func genName(buf *bytes.Buffer, about *usage.About) {
 	)
 }
 
-// genSynopsis generatest synopsis
+// genSynopsis generates synopsis
 func genSynopsis(buf *bytes.Buffer, info *usage.Info) {
 	buf.WriteString(".SH SYNOPSIS\n.sp\n.nf\n")
 	buf.WriteString(".B " + info.Name + " ")
@@ -79,12 +79,20 @@ func genSynopsis(buf *bytes.Buffer, info *usage.Info) {
 	}
 
 	if len(info.Args) != 0 {
-		for _, arg := range info.Args {
-			fmt.Fprintf(buf, "\\fI%s\\fR\n", arg)
+		for index, arg := range info.Args {
+			if index != 0 {
+				buf.WriteRune(' ')
+			}
+
+			if strings.HasPrefix(arg, "?") {
+				fmt.Fprintf(buf, "[\\fI%s\\fR]", strings.TrimPrefix(arg, "?"))
+			} else {
+				fmt.Fprintf(buf, "\\fI%s\\fR", arg)
+			}
 		}
-	} else {
-		buf.WriteRune('\n')
 	}
+
+	buf.WriteRune('\n')
 
 	buf.WriteString(".fi\n.sp\n")
 }
@@ -134,13 +142,21 @@ func genCommands(buf *bytes.Buffer, info *usage.Info) {
 
 // genOptionShort generates short info for option
 func genOptionShort(buf *bytes.Buffer, option *usage.Option) {
-	if option.Arg != "" {
+	switch {
+	case option.Arg == "":
+		fmt.Fprintf(buf, "[\\fB\\-\\-%s\\fR] ", option.Long)
+
+	case strings.HasPrefix(option.Arg, "?"):
+		fmt.Fprintf(
+			buf, "[\\fB\\-\\-%s\\fR[=\\fI%s\\fR]] ",
+			option.Long, strings.ToUpper(strings.TrimPrefix(option.Arg, "?")),
+		)
+
+	default:
 		fmt.Fprintf(
 			buf, "[\\fB\\-\\-%s\\fR=\\fI%s\\fR] ",
 			option.Long, strings.ToUpper(option.Arg),
 		)
-	} else {
-		fmt.Fprintf(buf, "[\\fB\\-\\-%s\\fR] ", option.Long)
 	}
 }
 
@@ -154,10 +170,13 @@ func genOptionLong(buf *bytes.Buffer, option *usage.Option) {
 
 	fmt.Fprintf(buf, "\\-\\-%s", option.Long)
 
-	if option.Arg != "" {
-		fmt.Fprintf(buf, "\\fR=\\fI%s\\fR\n", strings.ToUpper(option.Arg))
-	} else {
+	switch {
+	case option.Arg == "":
 		buf.WriteRune('\n')
+	case strings.HasPrefix(option.Arg, "?"):
+		fmt.Fprintf(buf, "\\fR[=\\fI%s\\fR]\n", strings.ToUpper(strings.TrimPrefix(option.Arg, "?")))
+	default:
+		fmt.Fprintf(buf, "\\fR=\\fI%s\\fR\n", strings.ToUpper(option.Arg))
 	}
 
 	buf.WriteString(fmtc.Clean(option.Desc))
@@ -254,7 +273,7 @@ func genAuthor(buf *bytes.Buffer, about *usage.About) {
 func formatCommandArgs(buf *bytes.Buffer, args []string) {
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "?") {
-			fmt.Fprintf(buf, " \\fR%s\\fP", strings.ReplaceAll(arg, "?", ""))
+			fmt.Fprintf(buf, " [\\fI%s\\fP]", strings.TrimPrefix(arg, "?"))
 		} else {
 			fmt.Fprintf(buf, " \\fI%s\\fP", arg)
 		}

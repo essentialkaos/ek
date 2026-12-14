@@ -16,7 +16,7 @@ import (
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 var (
-	// ❗ ErrWrongSize is returned if given slice have the wrong size
+	// ❗ ErrWrongSize is returned if given slice has the wrong size
 	ErrWrongSize = errors.New("invalid args length (must have the same length as os.Arg)")
 
 	// ❗ ErrEmptyFrom is returned if the "from" argument is empty

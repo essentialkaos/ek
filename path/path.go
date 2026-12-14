@@ -188,7 +188,7 @@ func IsGlob(pattern string) bool {
 	return false
 }
 
-// Sanitize remove all unsafe chars from given name
+// Sanitize removes all unsafe chars from given name
 func Sanitize(name string) string {
 	if name == "" {
 		return ""

@@ -24,14 +24,14 @@ func Who() ([]*SessionInfo, error) {
 	return nil, nil
 }
 
-// IsUserExist checks if user exist on system or not
+// IsUserExist checks if user exists on system or not
 func IsUserExist(name string) bool {
 	cmd := exec.Command("dscl", ".", "-read", "/Users/"+name, "RecordName")
 
 	return cmd.Run() == nil
 }
 
-// IsGroupExist checks if group exist on system or not
+// IsGroupExist checks if group exists on system or not
 func IsGroupExist(name string) bool {
 	cmd := exec.Command("dscl", ".", "-read", "/Groups/"+name, "RecordName")
 

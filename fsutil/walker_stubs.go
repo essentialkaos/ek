@@ -9,7 +9,7 @@ package fsutil
 //                                                                                    //
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// ❗ Push changes current working directory and add previous working directory to stack
+// ❗ Push changes current working directory and adds previous working directory to stack
 func Push(dir string) string {
 	panic("UNSUPPORTED")
 	return ""

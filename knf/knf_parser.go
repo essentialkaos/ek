@@ -116,7 +116,7 @@ func parseProperty(line string, config *Config) (string, string, error) {
 	return name, value, nil
 }
 
-// evalMacros evaluates all macro in given string
+// evalMacros evaluates all macros in given string
 func evalMacros(value string, config *Config) (string, error) {
 	macros := macroRE.FindAllStringSubmatch(value, -1)
 
