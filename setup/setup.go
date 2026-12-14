@@ -72,8 +72,8 @@ type binaryInfo struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// _SYSTEMD_RELOAD_TIMEOUT is timeout for systemd configuration reload
-const _SYSTEMD_RELOAD_TIMEOUT time.Duration = 30 * time.Second
+// _SYSTEMCTL_TIMEOUT is timeout for systemctl calls
+const _SYSTEMCTL_TIMEOUT time.Duration = 30 * time.Second
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
@@ -138,6 +138,12 @@ func (app App) Uninstall(full bool) error {
 	}
 
 	err = checkForUninstall(app, bin)
+
+	if err != nil {
+		return err
+	}
+
+	err = stopService(bin)
 
 	if err != nil {
 		return err
@@ -338,23 +344,57 @@ func isValidName(name string) bool {
 	return name != "" && name != "." && name != ".." && !strings.Contains(name, "/")
 }
 
-// reloadSystemd reloads systemd configuration
-func reloadSystemd() error {
-	ctx, cancel := context.WithTimeout(context.Background(), _SYSTEMD_RELOAD_TIMEOUT)
+// runSystemctl runs systemctl with given arguments
+func runSystemctl(args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), _SYSTEMCTL_TIMEOUT)
 
 	defer cancel()
 
-	err := exec.CommandContext(ctx, systemctlBin, "daemon-reload").Run()
+	err := exec.CommandContext(ctx, systemctlBin, args...).Run()
 
 	if err == nil {
 		return nil
 	}
 
 	if ctx.Err() == context.DeadlineExceeded {
-		return fmt.Errorf("can't reload systemd configuration: timeout exceeded")
+		return errors.New("timeout exceeded")
 	}
 
-	return fmt.Errorf("can't reload systemd configuration: %w", err)
+	return err
+}
+
+// reloadSystemd reloads systemd configuration
+func reloadSystemd() error {
+	err := runSystemctl("daemon-reload")
+
+	if err != nil {
+		return fmt.Errorf("can't reload systemd configuration: %w", err)
+	}
+
+	return nil
+}
+
+// stopService stops and disables service before its unit file is removed
+func stopService(bin binaryInfo) error {
+	if !bin.IsServiceInstalled() {
+		return nil
+	}
+
+	unitName := bin.Name + ".service"
+
+	// Service is stopped on a best-effort basis, because it can be already
+	// stopped
+	_ = runSystemctl("stop", unitName)
+
+	// The unit is disabled before its file is removed, because disable reads
+	// the [Install] section of the unit
+	err := runSystemctl("disable", unitName)
+
+	if err != nil {
+		return fmt.Errorf("can't disable service %q: %w", unitName, err)
+	}
+
+	return nil
 }
 
 // installFiles installs binary and systemd unit file
