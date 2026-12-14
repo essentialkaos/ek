@@ -377,12 +377,12 @@ func ExampleCountLines() {
 	fmt.Printf("File %s contains %d lines of text\n", file, lineNum)
 }
 
-func ExampleWrite() {
+func ExampleWriteAtomic() {
 	file := "/home/john/config.json"
 	data := []byte(`{"debug": false}`)
 
 	// Permissions are optional and are used only when the file doesn't exist
-	err := Write(file, data, 0640)
+	err := WriteAtomic(file, data, 0640)
 
 	if err != nil {
 		panic(err.Error())

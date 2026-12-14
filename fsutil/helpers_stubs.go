@@ -52,7 +52,7 @@ func CountLines(file string) (int, error) {
 	panic("UNSUPPORTED")
 }
 
-// ❗ Write atomically writes data to the given file using a temporary file
-func Write(file string, data []byte, perms ...os.FileMode) error {
+// ❗ WriteAtomic atomically writes data to the given file using a temporary file
+func WriteAtomic(file string, data []byte, perms ...os.FileMode) error {
 	panic("UNSUPPORTED")
 }

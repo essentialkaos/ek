@@ -283,11 +283,11 @@ func CountLines(file string) (int, error) {
 	return count, nil
 }
 
-// Write atomically writes data to the given file using a temporary file which is
+// WriteAtomic atomically writes data to the given file using a temporary file which is
 // renamed to the target path, so readers never see a partially written file; if
 // the file already exists its permissions are preserved and perms are ignored,
 // otherwise perms are used (0644 by default)
-func Write(file string, data []byte, perms ...os.FileMode) error {
+func WriteAtomic(file string, data []byte, perms ...os.FileMode) error {
 	dir := path.Dir(file)
 
 	switch {

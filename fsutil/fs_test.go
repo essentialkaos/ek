@@ -678,7 +678,7 @@ func countDirEntries(c *check.C, dir string) int {
 	return len(entries)
 }
 
-func (s *FSSuite) TestWrite(c *check.C) {
+func (s *FSSuite) TestWriteAtomic(c *check.C) {
 	tmpDir1 := c.MkDir()
 	tmpDir2 := c.MkDir()
 	tmpDir3 := c.MkDir()
@@ -691,22 +691,22 @@ func (s *FSSuite) TestWrite(c *check.C) {
 	c.Assert(os.WriteFile(tmpFile3, []byte("TEST\n"), 0444), check.IsNil)
 	c.Assert(os.Chmod(tmpDir3, 0500), check.IsNil)
 
-	c.Assert(Write("", []byte("TEST\n")), check.Equals, ErrEmptyPath)
-	c.Assert(Write("/not_exist/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory "/not_exist" does not exist`)
-	c.Assert(Write(tmpDir3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory ".*" is not writable`)
-	c.Assert(Write(tmpFile3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/test3.file" is not a directory`)
-	c.Assert(Write(tmpSubDir, []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/subdir" is a directory`)
-	c.Assert(Write(tmpFile3, []byte("TEST\n")), check.ErrorMatches, `can't write file: target file ".*/test3.file" is not writable`)
+	c.Assert(WriteAtomic("", []byte("TEST\n")), check.Equals, ErrEmptyPath)
+	c.Assert(WriteAtomic("/not_exist/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory "/not_exist" does not exist`)
+	c.Assert(WriteAtomic(tmpDir3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: directory ".*" is not writable`)
+	c.Assert(WriteAtomic(tmpFile3+"/test.file", []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/test3.file" is not a directory`)
+	c.Assert(WriteAtomic(tmpSubDir, []byte("TEST\n")), check.ErrorMatches, `can't write file: ".*/subdir" is a directory`)
+	c.Assert(WriteAtomic(tmpFile3, []byte("TEST\n")), check.ErrorMatches, `can't write file: target file ".*/test3.file" is not writable`)
 
-	c.Assert(Write(tmpFile1, []byte("TEST1\n"), 0600), check.IsNil)
+	c.Assert(WriteAtomic(tmpFile1, []byte("TEST1\n"), 0600), check.IsNil)
 	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST1\n")
 	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
 
-	c.Assert(Write(tmpFile2, []byte("TEST2\n")), check.IsNil)
+	c.Assert(WriteAtomic(tmpFile2, []byte("TEST2\n")), check.IsNil)
 	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST2\n")
 	c.Assert(GetMode(tmpFile2), check.Equals, os.FileMode(0644))
 
-	c.Assert(Write(tmpFile1, []byte("TEST3\n"), 0644), check.IsNil)
+	c.Assert(WriteAtomic(tmpFile1, []byte("TEST3\n"), 0644), check.IsNil)
 	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST3\n")
 	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
 
@@ -716,19 +716,19 @@ func (s *FSSuite) TestWrite(c *check.C) {
 	createTempFunc = func(dir, pattern string) (*os.File, error) {
 		return nil, fmt.Errorf("Error1")
 	}
-	c.Assert(Write(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't create temporary file: Error1`)
+	c.Assert(WriteAtomic(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't create temporary file: Error1`)
 	createTempFunc = os.CreateTemp
 
 	chmodFunc = func(f string, m os.FileMode) error {
 		return fmt.Errorf("Error2")
 	}
-	c.Assert(Write(tmpFile2, []byte("TEST4\n")), check.ErrorMatches, `can't set permissions for temporary file: Error2`)
+	c.Assert(WriteAtomic(tmpFile2, []byte("TEST4\n")), check.ErrorMatches, `can't set permissions for temporary file: Error2`)
 	chmodFunc = os.Chmod
 
 	renameFunc = func(oldpath, newpath string) error {
 		return fmt.Errorf("Error3")
 	}
-	c.Assert(Write(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't rename temporary file: Error3`)
+	c.Assert(WriteAtomic(tmpFile1, []byte("TEST4\n")), check.ErrorMatches, `can't rename temporary file: Error3`)
 	renameFunc = os.Rename
 
 	c.Assert(readTestFile(c, tmpFile1), check.Equals, "TEST3\n")
