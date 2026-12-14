@@ -14,7 +14,9 @@ package setup
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -306,24 +308,46 @@ func installFiles(app App, bin binaryInfo) error {
 
 // uninstallFiles removes binary and systemd unit file
 func uninstallFiles(app App, bin binaryInfo, full bool) error {
-	if app.WithLog && full {
-		os.RemoveAll(bin.LogDir())
-	}
-
-	err := os.Remove(bin.ServiceUnitPath())
+	// Removals that can fail (permissions, busy files, inconsistent state) must
+	// go first, so nothing is purged before uninstall is known to be possible
+	err := removeFile(bin.ServiceUnitPath(), "systemd unit")
 
 	if err != nil {
-		return fmt.Errorf("can't remove systemd unit: %w", err)
+		return err
 	}
 
-	err = os.Remove(bin.BinInstallPath())
+	err = removeFile(bin.BinInstallPath(), "binary")
 
 	if err != nil {
-		return fmt.Errorf("can't remove binary: %w", err)
+		return err
 	}
 
 	if full && len(app.Configs) > 0 {
-		return uninstallConfigurationFiles(app)
+		err = uninstallConfigurationFiles(app)
+
+		if err != nil {
+			return err
+		}
+	}
+
+	// Purge goes last
+	if app.WithLog && full {
+		err = os.RemoveAll(bin.LogDir())
+
+		if err != nil {
+			return fmt.Errorf("can't remove directory with logs (%s): %w", bin.LogDir(), err)
+		}
+	}
+
+	return nil
+}
+
+// removeFile removes given file, treating an already removed file as success
+func removeFile(file, desc string) error {
+	err := os.Remove(file)
+
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("can't remove %s (%s): %w", desc, file, err)
 	}
 
 	return nil

@@ -9,7 +9,10 @@ package setup
 
 import (
 	"errors"
+	"os"
 	"testing"
+
+	"github.com/essentialkaos/ek/v14/fsutil"
 
 	. "github.com/essentialkaos/check"
 )
@@ -109,19 +112,26 @@ func (s *SetupSuite) TestUninstallErrors(c *C) {
 	serviceDir = c.MkDir()
 	binaryDir = c.MkDir()
 	logDir = c.MkDir()
+	configDir = c.MkDir()
 
 	app, bin := s.generateApp(), s.generateBin()
 
-	err := installFiles(app, bin)
-	c.Assert(err, IsNil)
+	c.Assert(installFiles(app, bin), IsNil)
 
-	binaryDir = "/_unknown_"
-	err = uninstallFiles(app, bin, true)
-	c.Assert(err, NotNil)
+	// Uninstall is idempotent: already removed files are not an error
+	c.Assert(uninstallFiles(app, bin, true), IsNil)
+	c.Assert(uninstallFiles(app, bin, true), IsNil)
 
-	serviceDir = "/_unknown_"
-	err = uninstallFiles(app, bin, true)
-	c.Assert(err, NotNil)
+	// Block the unit path with a non-empty directory
+	c.Assert(os.Mkdir(bin.ServiceUnitPath(), 0755), IsNil)
+	c.Assert(os.WriteFile(bin.ServiceUnitPath()+"/file", []byte("X"), 0644), IsNil)
+
+	// Logs must survive a failed uninstall
+	c.Assert(os.MkdirAll(bin.LogDir(), 0755), IsNil)
+
+	err := uninstallFiles(app, bin, true)
+	c.Assert(err, ErrorMatches, `can't remove systemd unit .*`)
+	c.Assert(fsutil.IsExist(bin.LogDir()), Equals, true)
 }
 
 func (s *SetupSuite) TestAux(c *C) {
