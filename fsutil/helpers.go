@@ -87,6 +87,59 @@ func CopyFile(from, to string, perms ...os.FileMode) error {
 	return copyFile(from, to, targetPerms)
 }
 
+// CopyFileAtomic copies a regular file from src to dst using a temporary file
+// in the target directory which is renamed over the target, so the target is
+// never truncated and readers (or running processes) never see a partially
+// written file; optionally overriding the destination permissions; if dst is a
+// directory, the source filename is used
+//
+// Note that a symbolic link at the target path is replaced by a regular file
+// rather than followed
+func CopyFileAtomic(from, to string, perms ...os.FileMode) error {
+	targetExist := IsExist(to)
+
+	if targetExist && IsDir(to) {
+		to = path.Join(to, path.Base(from))
+		targetExist = false
+	}
+
+	dir := path.Dir(to)
+
+	switch {
+	case from == "":
+		return fmt.Errorf("can't copy file: source file can't be blank")
+	case to == "":
+		return fmt.Errorf("can't copy file: target file can't be blank")
+
+	case !IsExist(from):
+		return fmt.Errorf("can't copy file: file %q does not exist", from)
+	case !IsRegular(from):
+		return fmt.Errorf("can't copy file: file %q is not a regular file", from)
+	case !IsReadable(from):
+		return fmt.Errorf("can't copy file: file %q is not readable", from)
+
+	case !IsExist(dir):
+		return fmt.Errorf("can't copy file: directory %q does not exist", dir)
+	case !IsDir(dir):
+		return fmt.Errorf("can't copy file: %q is not a directory", dir)
+	case !IsWritable(dir):
+		return fmt.Errorf("can't copy file: directory %q is not writable", dir)
+
+	case targetExist && !IsWritable(to):
+		return fmt.Errorf("can't copy file: target file %q is not writable", to)
+	}
+
+	var targetPerms os.FileMode
+
+	if len(perms) == 0 {
+		targetPerms = GetMode(from)
+	} else {
+		targetPerms = perms[0]
+	}
+
+	return copyFileAtomic(from, to, targetPerms)
+}
+
 // CopyAttr copies the mode, ownership, and timestamps from src to dst
 func CopyAttr(from, to string) error {
 	switch {
@@ -304,6 +357,68 @@ func copyFile(from, to string, perms os.FileMode) error {
 	}
 
 	return chmodFunc(to, perms)
+}
+
+// copyFileAtomic copies file to a temporary file in the target directory, syncs
+// it to the disk and renames it over the target file with given permissions
+func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
+	from, to = path.Clean(from), path.Clean(to)
+
+	fd, err := createTempFunc(path.Dir(to), "."+path.Base(to)+".*.tmp")
+
+	if err != nil {
+		return fmt.Errorf("can't create temporary file: %w", err)
+	}
+
+	tmpFile := fd.Name()
+
+	// Cleanup errors are ignored because the original error is returned
+	defer func() {
+		if err != nil {
+			_ = fd.Close()
+			_ = os.Remove(tmpFile)
+		}
+	}()
+
+	ffd, err := openFileFunc(from, os.O_RDONLY, 0)
+
+	if err != nil {
+		return fmt.Errorf("can't open source file: %w", err)
+	}
+
+	defer ffd.Close()
+
+	_, err = ioCopyFunc(fd, ffd)
+
+	if err != nil {
+		return fmt.Errorf("can't copy file to temporary file: %w", err)
+	}
+
+	err = fd.Sync()
+
+	if err != nil {
+		return fmt.Errorf("can't sync temporary file: %w", err)
+	}
+
+	err = fd.Close()
+
+	if err != nil {
+		return fmt.Errorf("can't close temporary file: %w", err)
+	}
+
+	err = chmodFunc(tmpFile, perms)
+
+	if err != nil {
+		return fmt.Errorf("can't set permissions for temporary file: %w", err)
+	}
+
+	err = renameFunc(tmpFile, to)
+
+	if err != nil {
+		return fmt.Errorf("can't rename temporary file: %w", err)
+	}
+
+	return nil
 }
 
 // copyAttributes copies attributes (mode, ownership, timestamps) from one object

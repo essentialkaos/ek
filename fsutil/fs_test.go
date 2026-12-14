@@ -790,6 +790,105 @@ func (s *FSSuite) TestCopyFile(c *check.C) {
 	ioCopyFunc = io.Copy
 }
 
+func (s *FSSuite) TestCopyFileAtomic(c *check.C) {
+	tmpDir1 := c.MkDir()
+	tmpDir2 := c.MkDir()
+	tmpDir3 := c.MkDir()
+	tmpFile1 := tmpDir1 + "/test1.file"
+	tmpFile2 := tmpDir2 + "/test2.file"
+	tmpFile3 := tmpDir1 + "/test3.file"
+
+	c.Assert(os.WriteFile(tmpFile1, []byte("TEST\n"), 0644), check.IsNil)
+	c.Assert(os.WriteFile(tmpFile2, []byte("TEST1234TEST\n"), 0644), check.IsNil)
+	c.Assert(os.WriteFile(tmpFile3, []byte(""), 0644), check.IsNil)
+
+	os.Chmod(tmpFile3, 0111)
+	os.Chmod(tmpDir3, 0500)
+
+	c.Assert(CopyFileAtomic("", tmpFile2), check.ErrorMatches, `can't copy file: source file can't be blank`)
+	c.Assert(CopyFileAtomic(tmpFile1, ""), check.ErrorMatches, `can't copy file: target file can't be blank`)
+	c.Assert(CopyFileAtomic("/not_exist", tmpFile2), check.ErrorMatches, `can't copy file: file "/not_exist" does not exist`)
+	c.Assert(CopyFileAtomic(tmpDir1, tmpFile2), check.ErrorMatches, `can't copy file: file ".*" is not a regular file`)
+	c.Assert(CopyFileAtomic(tmpFile3, tmpFile2), check.ErrorMatches, `can't copy file: file ".*/test3.file" is not readable`)
+	c.Assert(CopyFileAtomic(tmpFile1, "/not_exist/test.file"), check.ErrorMatches, `can't copy file: directory "/not_exist" does not exist`)
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2+"/test.file"), check.ErrorMatches, `can't copy file: ".*/test2.file" is not a directory`)
+	c.Assert(CopyFileAtomic(tmpFile1, tmpDir3+"/test.file"), check.ErrorMatches, `can't copy file: directory ".*" is not writable`)
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile3), check.ErrorMatches, `can't copy file: target file ".*/test3.file" is not writable`)
+
+	// Copy to a new file with permissions from the source file
+	c.Assert(CopyFileAtomic(tmpFile1, tmpDir2+"/test4.file"), check.IsNil)
+	c.Assert(readTestFile(c, tmpDir2+"/test4.file"), check.Equals, "TEST\n")
+	c.Assert(GetMode(tmpDir2+"/test4.file"), check.Equals, os.FileMode(0644))
+
+	// Copy over an existing file, overriding its permissions
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2, 0600), check.IsNil)
+	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST\n")
+	c.Assert(GetMode(tmpFile2), check.Equals, os.FileMode(0600))
+
+	// Copy to a directory using the source file name
+	c.Assert(CopyFileAtomic(tmpFile1, tmpDir2, 0600), check.IsNil)
+	c.Assert(readTestFile(c, tmpDir2+"/test1.file"), check.Equals, "TEST\n")
+	c.Assert(GetMode(tmpDir2+"/test1.file"), check.Equals, os.FileMode(0600))
+
+	// Temporary files must not be left in the target directory
+	c.Assert(countDirEntries(c, tmpDir2), check.Equals, 3)
+
+	createTempFunc = func(dir, pattern string) (*os.File, error) {
+		return nil, fmt.Errorf("Error1")
+	}
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2), check.ErrorMatches, `can't create temporary file: Error1`)
+	createTempFunc = os.CreateTemp
+
+	openFileFunc = func(name string, flag int, perm os.FileMode) (*os.File, error) {
+		return nil, fmt.Errorf("Error2")
+	}
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2), check.ErrorMatches, `can't open source file: Error2`)
+	openFileFunc = os.OpenFile
+
+	ioCopyFunc = func(dst io.Writer, src io.Reader) (written int64, err error) {
+		return 0, fmt.Errorf("Error3")
+	}
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2), check.ErrorMatches, `can't copy file to temporary file: Error3`)
+	ioCopyFunc = io.Copy
+
+	chmodFunc = func(f string, m os.FileMode) error {
+		return fmt.Errorf("Error4")
+	}
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2), check.ErrorMatches, `can't set permissions for temporary file: Error4`)
+	chmodFunc = os.Chmod
+
+	// Target file must not be modified and temporary files must be removed on error
+	renameFunc = func(oldpath, newpath string) error {
+		return fmt.Errorf("Error5")
+	}
+	c.Assert(CopyFileAtomic(tmpFile1, tmpFile2, 0600), check.ErrorMatches, `can't rename temporary file: Error5`)
+	renameFunc = os.Rename
+
+	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST\n")
+	c.Assert(GetMode(tmpFile2), check.Equals, os.FileMode(0600))
+	c.Assert(countDirEntries(c, tmpDir2), check.Equals, 3)
+	c.Assert(countDirEntries(c, tmpDir1), check.Equals, 2)
+}
+
+func (s *FSSuite) TestCopyFileAtomicSymlink(c *check.C) {
+	tmpDir1 := c.MkDir()
+	tmpDir2 := c.MkDir()
+	tmpFile1 := tmpDir1 + "/test1.file"
+	tmpFile2 := tmpDir2 + "/test2.file"
+	linkFile := tmpDir2 + "/link.file"
+
+	c.Assert(os.WriteFile(tmpFile1, []byte("TEST1\n"), 0644), check.IsNil)
+	c.Assert(os.WriteFile(tmpFile2, []byte("TEST2\n"), 0644), check.IsNil)
+	c.Assert(os.Symlink(tmpFile2, linkFile), check.IsNil)
+
+	c.Assert(CopyFileAtomic(tmpFile1, linkFile), check.IsNil)
+
+	// Symlink is replaced by a regular file, linked file is left intact
+	c.Assert(IsLink(linkFile), check.Equals, false)
+	c.Assert(readTestFile(c, linkFile), check.Equals, "TEST1\n")
+	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST2\n")
+}
+
 func (s *FSSuite) TestCopyAttr(c *check.C) {
 	tmpDir := c.MkDir()
 	tmpFile1 := tmpDir + "/test1.file"

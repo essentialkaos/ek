@@ -20,6 +20,12 @@ func CopyFile(from, to string, perms ...os.FileMode) error {
 	panic("UNSUPPORTED")
 }
 
+// ❗ CopyFileAtomic copies a regular file from src to dst using a temporary file
+// which is renamed over the target file
+func CopyFileAtomic(from, to string, perms ...os.FileMode) error {
+	panic("UNSUPPORTED")
+}
+
 // ❗ CopyAttr copies attributes (mode, ownership, timestamps) from one object
 // (file or directory) to another
 func CopyAttr(from, to string) error {
