@@ -29,6 +29,20 @@ var _ = Suite(&SetupSuite{})
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+func (s *SetupSuite) SetUpTest(c *C) {
+	// Configuration files are chowned to the service user which requires root
+	// privileges, but tests are run as an unprivileged user
+	chownFunc = func(name string, uid, gid int) error {
+		return nil
+	}
+}
+
+func (s *SetupSuite) TearDownTest(c *C) {
+	chownFunc = os.Chown
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
 func (s *SetupSuite) TestInstall(c *C) {
 	serviceDir = c.MkDir()
 	binaryDir = c.MkDir()
