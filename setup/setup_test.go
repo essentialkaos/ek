@@ -149,7 +149,11 @@ func (s *SetupSuite) TestUninstallErrors(c *C) {
 }
 
 func (s *SetupSuite) TestAux(c *C) {
-	getBinaryInfo()
+	curBin, err := getBinaryInfo()
+
+	c.Assert(err, IsNil)
+	c.Assert(curBin.Name, Not(Equals), "")
+	c.Assert(curBin.Name, Not(Equals), ".")
 
 	app, bin := s.generateApp(), s.generateBin()
 

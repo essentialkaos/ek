@@ -102,8 +102,13 @@ var systemctlBin = "systemctl"
 
 // Install installs or reinstalls application on the system
 func (app App) Install() error {
-	bin := getBinaryInfo()
-	err := checkForInstall(app, bin)
+	bin, err := getBinaryInfo()
+
+	if err != nil {
+		return err
+	}
+
+	err = checkForInstall(app, bin)
 
 	if err != nil {
 		return err
@@ -126,8 +131,13 @@ func (app App) Install() error {
 
 // Uninstall uninstalls application from the system
 func (app App) Uninstall(full bool) error {
-	bin := getBinaryInfo()
-	err := checkForUninstall(app, bin)
+	bin, err := getBinaryInfo()
+
+	if err != nil {
+		return err
+	}
+
+	err = checkForUninstall(app, bin)
 
 	if err != nil {
 		return err
@@ -169,8 +179,19 @@ func (b *binaryInfo) ServiceUnitPath() string {
 func (b *binaryInfo) IsBinInstalled() bool {
 	binPath := b.BinInstallPath()
 
-	return fsutil.IsExist(binPath) &&
-		b.Checksum() == hashutil.File(binPath, sha256.New()).String()
+	if !fsutil.IsExist(binPath) {
+		return false
+	}
+
+	// Checksums are empty when a file can't be read, and empty checksums must
+	// not be considered equal to each other
+	sum := b.Checksum()
+
+	if sum == "" {
+		return false
+	}
+
+	return sum == hashutil.File(binPath, sha256.New()).String()
 }
 
 // IsServiceInstalled returns true if service unit already installed
@@ -191,13 +212,22 @@ func (b *binaryInfo) Checksum() string {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// getBinary returns basic info about current binary
-func getBinaryInfo() binaryInfo {
-	bin, _ := os.Executable()
+// getBinaryInfo returns basic info about current binary
+func getBinaryInfo() (binaryInfo, error) {
+	bin, err := os.Executable()
+
+	if err != nil {
+		return binaryInfo{}, fmt.Errorf("can't get path to current binary: %w", err)
+	}
+
 	binFile := path.Clean(bin)
 	binName := path.Base(binFile)
 
-	return binaryInfo{File: binFile, Name: binName}
+	if !isValidName(binName) {
+		return binaryInfo{}, fmt.Errorf("can't get name of current binary")
+	}
+
+	return binaryInfo{File: binFile, Name: binName}, nil
 }
 
 // checkForInstall checks if app can be installed
@@ -293,14 +323,19 @@ func checkForUninstall(app App, bin binaryInfo) error {
 // checkConfigs checks if all configuration file names are valid
 func checkConfigs(app App) error {
 	for _, c := range app.Configs {
-		// Empty names, current/parent directory links and any name with a path
-		// separator resolve to a directory instead of a file in the config dir
-		if c.Name == "" || c.Name == "." || c.Name == ".." || strings.Contains(c.Name, "/") {
+		if !isValidName(c.Name) {
 			return fmt.Errorf("configuration file name %q is invalid", c.Name)
 		}
 	}
 
 	return nil
+}
+
+// isValidName returns true if given name is a valid plain file name
+func isValidName(name string) bool {
+	// Empty names, current/parent directory links and any name with a path
+	// separator resolve to a directory instead of a file
+	return name != "" && name != "." && name != ".." && !strings.Contains(name, "/")
 }
 
 // reloadSystemd reloads systemd configuration
