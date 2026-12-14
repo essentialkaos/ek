@@ -1,5 +1,9 @@
 ## Changelog
 
+### [14.7.1](https://kaos.sh/ek/14.7.1)
+
+- **`[support/apps]`** Added support for nginx, webkaos, and openresty
+
 ### [14.7.0](https://kaos.sh/ek/14.7.0)
 
 > [!IMPORTANT]
