@@ -280,10 +280,10 @@ func installFiles(app App, bin binaryInfo) error {
 	}
 
 	if !bin.IsBinInstalled() {
-		err := fsutil.CopyFile(bin.File, bin.BinInstallPath(), 0755)
+		err := fsutil.CopyFileAtomic(bin.File, bin.BinInstallPath(), 0755)
 
 		if err != nil {
-			return fmt.Errorf("can't copy binary to %s: %w", binaryDir, err)
+			return fmt.Errorf("can't copy binary to %s: %w", bin.BinInstallPath(), err)
 		}
 	}
 
@@ -349,7 +349,7 @@ func installConfigurationFiles(app App) error {
 			fileMode = 0640
 		}
 
-		err := os.WriteFile(filePath, c.Data, fileMode)
+		err := fsutil.WriteAtomic(filePath, c.Data, fileMode)
 
 		if err != nil {
 			return fmt.Errorf("can't create configuration file %q: %w", filePath, err)
@@ -397,7 +397,7 @@ func isUnchangedConfig(file string, data []byte) bool {
 func createServiceFile(app App, bin binaryInfo) error {
 	serviceUnitData := generateServiceUnit(app, bin)
 
-	err := os.WriteFile(bin.ServiceUnitPath(), serviceUnitData, 0644)
+	err := fsutil.WriteAtomic(bin.ServiceUnitPath(), serviceUnitData, 0644)
 
 	if err != nil {
 		return fmt.Errorf("can't create service file (%s): %w", bin.ServiceUnitPath(), err)
