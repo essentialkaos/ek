@@ -1,8 +1,27 @@
 ## Changelog
 
-### [14.7.1](https://kaos.sh/ek/14.7.1)
+### [14.8.0](https://kaos.sh/ek/14.8.0)
 
+> [!IMPORTANT]
+> This release introduces a breaking change: the `Write` method in the `fsutil`
+> package is renamed to `WriteAtomic`. Update your code accordingly.
+
+- **`[fsutil]`** Added method `CopyFileAtomic`
 - **`[support/apps]`** Added support for nginx, webkaos, and openresty
+- **`[fsutil]`** Fixed changing of permissions and ownership through symbolic links
+- **`[setup]`** Fixed uninstall to remove only unmodified configuration files
+- **`[setup]`** Fixed uninstall to be retriable after a partial failure
+- **`[setup]`** Fixed install to check the service user before writing files
+- **`[setup]`** Fixed escaping of values in the generated systemd unit
+- **`[signal]`** Fixed stubs for Windows
+- **`[system]`** Fixed stubs for Windows
+- **`[fsutil]`** Renamed method `Write` to `WriteAtomic`
+- **`[setup]`** Improved installation to set configuration owner to the service user
+- **`[setup]`** Improved installation to write files atomically
+- **`[setup]`** Improved uninstall to stop and disable the service before unit removal
+- **`[setup]`** Improved validation of configuration names and unit fields
+- **`[setup]`** Improved validation of the current binary name
+- **`[setup]`** Improved systemctl calls (absolute path, timeouts, error output)
 
 ### [14.7.0](https://kaos.sh/ek/14.7.0)
 
