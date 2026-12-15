@@ -1011,8 +1011,6 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 		return os.Open(tmpFile)
 	}
 
-	defer func() { openFileFunc = os.OpenFile }()
-
 	modeFunc = func(f string) os.FileMode { return 0644 }
 	ownerFunc = func(f string) (int, int, error) { return 1, 1, nil }
 	timesFunc = func(f string) (time.Time, time.Time, time.Time, error) {

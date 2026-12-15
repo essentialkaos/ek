@@ -389,18 +389,18 @@ func copyFile(from, to string, perms os.FileMode) error {
 func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
 	from, to = path.Clean(from), path.Clean(to)
 
-	fd, err := createTempFunc(path.Dir(to), "."+path.Base(to)+".*.tmp")
+	tfd, err := createTempFunc(path.Dir(to), "."+path.Base(to)+".*.tmp")
 
 	if err != nil {
 		return fmt.Errorf("can't create temporary file: %w", err)
 	}
 
-	tmpFile := fd.Name()
+	tmpFile := tfd.Name()
 
 	// Cleanup errors are ignored because the original error is returned
 	defer func() {
 		if err != nil {
-			_ = fd.Close()
+			_ = tfd.Close()
 			_ = os.Remove(tmpFile)
 		}
 	}()
@@ -413,13 +413,13 @@ func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
 
 	defer ffd.Close()
 
-	_, err = ioCopyFunc(fd, ffd)
+	_, err = ioCopyFunc(tfd, ffd)
 
 	if err != nil {
 		return fmt.Errorf("can't copy file to temporary file: %w", err)
 	}
 
-	err = fd.Sync()
+	err = tfd.Sync()
 
 	if err != nil {
 		return fmt.Errorf("can't sync temporary file: %w", err)
@@ -428,13 +428,13 @@ func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
 	// Permissions are set through the descriptor, because chmod by path can be
 	// redirected to another file with a symbolic link, and after sync, so the
 	// temporary file stays private until the rename
-	err = chmodFileFunc(fd, perms)
+	err = chmodFileFunc(tfd, perms)
 
 	if err != nil {
 		return fmt.Errorf("can't set permissions for temporary file: %w", err)
 	}
 
-	err = fd.Close()
+	err = tfd.Close()
 
 	if err != nil {
 		return fmt.Errorf("can't close temporary file: %w", err)

@@ -308,6 +308,26 @@ func ExampleCopyFile() {
 	fmt.Printf("File %s successfully copied to bob user directory\n", target)
 }
 
+func ExampleCopyFileAtomic() {
+	target := "/home/john/test.txt"
+	err := CopyFileAtomic(target, "/home/bob/test.txt", 0644)
+
+	if err != nil {
+		panic(err.Error())
+	}
+
+	fmt.Printf("File %s successfully copied to bob user directory\n", target)
+
+	// Permissions and target file name are optional and can be omitted
+	err = CopyFileAtomic(target, "/home/bob")
+
+	if err != nil {
+		panic(err.Error())
+	}
+
+	fmt.Printf("File %s successfully copied to bob user directory\n", target)
+}
+
 func ExampleCopyAttr() {
 	source := "/home/john/test1.txt"
 	target := "/home/john/test2.txt"
