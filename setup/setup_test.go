@@ -196,6 +196,29 @@ func (s *SetupSuite) TestUninstallErrors(c *C) {
 	c.Assert(fsutil.IsExist(bin.LogDir()), Equals, true)
 }
 
+func (s *SetupSuite) TestUninstallForeignUnit(c *C) {
+	dir := c.MkDir()
+	callsLog := dir + "/calls.log"
+	recorder := dir + "/systemctl"
+
+	// Any systemctl use is recorded, so we can check nothing was called
+	c.Assert(os.WriteFile(recorder, []byte("#!/bin/sh\necho \"$@\" >> "+callsLog+"\n"), 0755), IsNil)
+
+	systemctlBin = recorder
+
+	app, bin := s.generateApp(), s.generateBin()
+
+	// Unit file that was not created by this package, and no installed binary
+	c.Assert(os.WriteFile(bin.ServiceUnitPath(), []byte("[Unit]\nDescription=Some other service\n"), 0644), IsNil)
+	c.Assert(fsutil.IsExist(bin.BinInstallPath()), Equals, false)
+
+	err := app.Uninstall(false)
+
+	c.Assert(err, NotNil)
+	c.Assert(fsutil.IsExist(bin.ServiceUnitPath()), Equals, true)
+	c.Assert(fsutil.IsExist(callsLog), Equals, false)
+}
+
 func (s *SetupSuite) TestAux(c *C) {
 	curBin, err := getBinaryInfo()
 
@@ -209,7 +232,9 @@ func (s *SetupSuite) TestAux(c *C) {
 	c.Assert(bin.Name, Not(Equals), "")
 
 	c.Assert(checkForInstall(app, bin), NotNil)
-	c.Assert(checkForUninstall(app, bin), IsNil)
+
+	// Nothing is installed, so uninstalling is blocked by privileges only
+	c.Assert(checkForUninstall(app, bin), ErrorMatches, `you must have superuser \(root\) privileges.*`)
 
 	app = s.generateApp()
 	app.Configs = []Config{

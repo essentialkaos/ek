@@ -300,21 +300,6 @@ func checkForUninstall(app App, bin binaryInfo) error {
 		return err
 	}
 
-	// Application is not installed anymore, so there is nothing to uninstall
-	// and the operation is considered complete; this also allows retrying an
-	// uninstall that failed after the binary was removed
-	if !fsutil.IsExist(bin.BinInstallPath()) {
-		return nil
-	}
-
-	if !bin.IsBinInstalled() {
-		return fmt.Errorf("binary is not installed (new binary?)")
-	}
-
-	if bin.File != bin.BinInstallPath() {
-		return fmt.Errorf("you must use installed binary to uninstall service from the system")
-	}
-
 	user, err := system.CurrentUser()
 
 	if err != nil {
@@ -325,6 +310,7 @@ func checkForUninstall(app App, bin binaryInfo) error {
 		return fmt.Errorf("you must have superuser (root) privileges to uninstall this app")
 	}
 
+	// Unit file is never touched unless it was created by this package
 	if bin.IsServiceInstalled() {
 		isGenerated, err := isGeneratedUnit(bin.ServiceUnitPath())
 
@@ -335,6 +321,21 @@ func checkForUninstall(app App, bin binaryInfo) error {
 		if !isGenerated {
 			return fmt.Errorf("can't uninstall systemd unit, it wasn't created by app")
 		}
+	}
+
+	// Application is not installed anymore, so there is nothing to uninstall and
+	// the operation is considered complete; this also allows retrying an uninstall
+	// that failed after the binary was removed
+	if !fsutil.IsExist(bin.BinInstallPath()) {
+		return nil
+	}
+
+	if !bin.IsBinInstalled() {
+		return fmt.Errorf("binary is not installed (new binary?)")
+	}
+
+	if bin.File != bin.BinInstallPath() {
+		return fmt.Errorf("you must use installed binary to uninstall service from the system")
 	}
 
 	return nil
