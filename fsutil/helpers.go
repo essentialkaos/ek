@@ -103,9 +103,17 @@ func CopyFile(from, to string, perms ...os.FileMode) error {
 func CopyFileAtomic(from, to string, perms ...os.FileMode) error {
 	targetExist := IsExist(to)
 
+	// Target is a directory: the file is copied into it with the source file name
 	if targetExist && IsDir(to) {
 		to = path.Join(to, path.Base(from))
-		targetExist = false
+		targetExist = IsExist(to)
+
+		// Path inside the directory can itself be a symbolic link to a directory,
+		// which is followed like any other target path
+		if targetExist && IsLink(to) && IsDir(to) {
+			to = path.Join(to, path.Base(from))
+			targetExist = IsExist(to)
+		}
 	}
 
 	dir := path.Dir(to)
@@ -129,6 +137,9 @@ func CopyFileAtomic(from, to string, perms ...os.FileMode) error {
 		return fmt.Errorf("can't copy file: %q is not a directory", dir)
 	case !IsWritable(dir):
 		return fmt.Errorf("can't copy file: directory %q is not writable", dir)
+
+	case targetExist && IsDir(to):
+		return fmt.Errorf("can't copy file: %q is a directory", to)
 
 	case targetExist && !IsWritable(to):
 		return fmt.Errorf("can't copy file: target file %q is not writable", to)

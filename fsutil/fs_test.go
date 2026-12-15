@@ -850,6 +850,21 @@ func (s *FSSuite) TestCopyFileAtomic(c *check.C) {
 	c.Assert(readTestFile(c, tmpDir2+"/test1.file"), check.Equals, "TEST\n")
 	c.Assert(GetMode(tmpDir2+"/test1.file"), check.Equals, os.FileMode(0600))
 
+	// Target file inside the directory is not writable: it must not be replaced
+	readOnlyDir := c.MkDir()
+	c.Assert(os.WriteFile(readOnlyDir+"/test1.file", []byte("READ ONLY"), 0444), check.IsNil)
+
+	c.Assert(CopyFileAtomic(tmpFile1, readOnlyDir), check.ErrorMatches,
+		`can't copy file: target file ".*/test1.file" is not writable`)
+	c.Assert(readTestFile(c, readOnlyDir+"/test1.file"), check.Equals, "READ ONLY")
+
+	// Target file inside the directory is a directory: it must be rejected
+	dirInDir := c.MkDir()
+	c.Assert(os.Mkdir(dirInDir+"/test1.file", 0755), check.IsNil)
+
+	c.Assert(CopyFileAtomic(tmpFile1, dirInDir), check.ErrorMatches,
+		`can't copy file: ".*/test1.file" is a directory`)
+
 	// Temporary files must not be left in the target directory
 	c.Assert(countDirEntries(c, tmpDir2), check.Equals, 3)
 
@@ -930,6 +945,17 @@ func (s *FSSuite) TestCopyFileAtomicSymlinkToDir(c *check.C) {
 	c.Assert(GetMode(realDir+"/test1.file"), check.Equals, os.FileMode(0644))
 
 	c.Assert(readTestFile(c, tmpFile), check.Equals, "TEST\n")
+
+	// Symlink to a directory resolved inside a target directory is followed too
+	parentDir := c.MkDir()
+	linkedDir := c.MkDir()
+
+	c.Assert(os.Symlink(linkedDir, parentDir+"/test1.file"), check.IsNil)
+
+	c.Assert(CopyFileAtomic(tmpFile, parentDir), check.IsNil)
+
+	c.Assert(IsLink(parentDir+"/test1.file"), check.Equals, true)
+	c.Assert(readTestFile(c, linkedDir+"/test1.file"), check.Equals, "TEST\n")
 }
 
 func (s *FSSuite) TestCopyAttr(c *check.C) {
