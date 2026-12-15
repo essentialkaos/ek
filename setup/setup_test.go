@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/essentialkaos/ek/v14/fsutil"
 
@@ -48,11 +49,13 @@ func (s *SetupSuite) SetUpTest(c *C) {
 
 	// Tests must never run the real systemctl
 	systemctlBin = "/bin/true"
+	systemctlStopTimeout = 120 * time.Second
 }
 
 func (s *SetupSuite) TearDownTest(c *C) {
 	chownFunc = os.Chown
 	systemctlBin = "/usr/bin/systemctl"
+	systemctlStopTimeout = 120 * time.Second
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -229,6 +232,44 @@ func (s *SetupSuite) TestUninstallForeignUnit(c *C) {
 	c.Assert(err, NotNil)
 	c.Assert(fsutil.IsExist(bin.ServiceUnitPath()), Equals, true)
 	c.Assert(fsutil.IsExist(callsLog), Equals, false)
+}
+
+func (s *SetupSuite) TestStopServiceErrors(c *C) {
+	dir := c.MkDir()
+
+	bin := s.generateBin()
+
+	// Unit file must exist, otherwise stopService does nothing
+	c.Assert(os.WriteFile(bin.ServiceUnitPath(), []byte("unit"), 0644), IsNil)
+
+	// Stop failure is tolerated, because service can be already stopped
+	script := dir + "/failing-stop"
+
+	c.Assert(os.WriteFile(script, []byte("#!/bin/sh\n[ \"$1\" = stop ] && exit 3\nexit 0\n"), 0755), IsNil)
+
+	systemctlBin = script
+
+	c.Assert(stopService(bin), IsNil)
+
+	// Stop timeout is reported, because service is probably still running
+	systemctlStopTimeout = time.Second
+
+	script = dir + "/hanging-stop"
+
+	c.Assert(os.WriteFile(script, []byte("#!/bin/sh\n[ \"$1\" = stop ] && sleep 5\nexit 0\n"), 0755), IsNil)
+
+	systemctlBin = script
+
+	c.Assert(stopService(bin), ErrorMatches, `can't stop service "test1.service": timeout exceeded`)
+
+	// Disable failure is reported
+	script = dir + "/failing-disable"
+
+	c.Assert(os.WriteFile(script, []byte("#!/bin/sh\n[ \"$1\" = disable ] && exit 4\nexit 0\n"), 0755), IsNil)
+
+	systemctlBin = script
+
+	c.Assert(stopService(bin), ErrorMatches, `can't disable service "test1.service": exit status 4`)
 }
 
 func (s *SetupSuite) TestServiceUnitEscaping(c *C) {

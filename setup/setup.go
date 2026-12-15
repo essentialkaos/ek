@@ -75,6 +75,14 @@ type binaryInfo struct {
 // _SYSTEMCTL_TIMEOUT is timeout for systemctl calls
 const _SYSTEMCTL_TIMEOUT time.Duration = 30 * time.Second
 
+// systemctlStopTimeout is timeout for stopping the service; systemd stops a
+// service for 90 seconds (TimeoutStopSec) before it kills it, so the timeout
+// must be longer, otherwise stop is aborted while systemd is still stopping it
+var systemctlStopTimeout = 120 * time.Second
+
+// errSystemctlTimeout is returned when systemctl call didn't finish in time
+var errSystemctlTimeout = errors.New("timeout exceeded")
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // serviceDir is path to directory with system service files
@@ -400,9 +408,9 @@ func hasControlChars(value string) bool {
 	return false
 }
 
-// runSystemctl runs systemctl with given arguments
-func runSystemctl(args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), _SYSTEMCTL_TIMEOUT)
+// runSystemctl runs systemctl with given arguments and timeout
+func runSystemctl(timeout time.Duration, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 
 	defer cancel()
 
@@ -413,7 +421,7 @@ func runSystemctl(args ...string) error {
 	}
 
 	if ctx.Err() == context.DeadlineExceeded {
-		return errors.New("timeout exceeded")
+		return errSystemctlTimeout
 	}
 
 	return err
@@ -421,7 +429,7 @@ func runSystemctl(args ...string) error {
 
 // reloadSystemd reloads systemd configuration
 func reloadSystemd() error {
-	err := runSystemctl("daemon-reload")
+	err := runSystemctl(_SYSTEMCTL_TIMEOUT, "daemon-reload")
 
 	if err != nil {
 		return fmt.Errorf("can't reload systemd configuration: %w", err)
@@ -439,12 +447,17 @@ func stopService(bin binaryInfo) error {
 	unitName := bin.Name + ".service"
 
 	// Service is stopped on a best-effort basis, because it can be already
-	// stopped
-	_ = runSystemctl("stop", unitName)
+	// stopped, but timeout is reported, because it means that service is
+	// probably still running
+	err := runSystemctl(systemctlStopTimeout, "stop", unitName)
+
+	if errors.Is(err, errSystemctlTimeout) {
+		return fmt.Errorf("can't stop service %q: %w", unitName, err)
+	}
 
 	// The unit is disabled before its file is removed, because disable reads
 	// the [Install] section of the unit
-	err := runSystemctl("disable", unitName)
+	err = runSystemctl(_SYSTEMCTL_TIMEOUT, "disable", unitName)
 
 	if err != nil {
 		return fmt.Errorf("can't disable service %q: %w", unitName, err)
