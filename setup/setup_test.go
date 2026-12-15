@@ -25,7 +25,9 @@ import (
 
 func Test(t *testing.T) { TestingT(t) }
 
-type SetupSuite struct{}
+type SetupSuite struct {
+	sourceFile string // Path to the source file used for install tests
+}
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
@@ -40,6 +42,12 @@ func (s *SetupSuite) SetUpTest(c *C) {
 	binaryDir = c.MkDir()
 	logDir = c.MkDir()
 	configDir = c.MkDir()
+
+	// Source file is used instead of a system binary, so tests don't depend on
+	// the content and the mode of files outside of the temporary directory
+	s.sourceFile = c.MkDir() + "/source"
+
+	c.Assert(os.WriteFile(s.sourceFile, []byte("BINARY"), 0755), IsNil)
 
 	// Configuration files are chowned to the service user which requires root
 	// privileges, but tests are run as an unprivileged user
@@ -71,6 +79,7 @@ func (s *SetupSuite) TestInstall(c *C) {
 	c.Assert(bin.BinInstallPath(), Equals, binaryDir+"/test1")
 	c.Assert(fsutil.IsExist(bin.BinInstallPath()), Equals, true)
 	c.Assert(fsutil.GetMode(bin.BinInstallPath()), Equals, os.FileMode(0755))
+	c.Assert(readTestFile(c, bin.BinInstallPath()), Equals, "BINARY")
 
 	// Configuration files are created with given content and permissions
 	c.Assert(readTestFile(c, configDir+"/test1.knf"), Equals, "[main]\n  test: 1\n\n")
@@ -481,10 +490,7 @@ func (s *SetupSuite) TestAux(c *C) {
 
 	app, bin := s.generateApp(), s.generateBin()
 
-	c.Assert(bin.File, Not(Equals), "")
-	c.Assert(bin.Name, Not(Equals), "")
-
-	c.Assert(checkForInstall(app, bin), NotNil)
+	c.Assert(checkForInstall(app, bin), ErrorMatches, `you must have superuser \(root\) privileges.*`)
 
 	// Nothing is installed, so uninstalling is blocked by privileges only
 	c.Assert(checkForUninstall(app, bin), ErrorMatches, `you must have superuser \(root\) privileges.*`)
@@ -538,5 +544,5 @@ func (s *SetupSuite) generateApp() App {
 }
 
 func (s *SetupSuite) generateBin() binaryInfo {
-	return binaryInfo{File: "/usr/bin/echo", Name: "test1"}
+	return binaryInfo{File: s.sourceFile, Name: "test1"}
 }
