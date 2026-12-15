@@ -35,6 +35,26 @@ var _ = check.Suite(&FSSuite{})
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// SetUpTest restores all injection points to the real implementations, because
+// tests replace them inline and a failed assertion aborts the test before it
+// restores them again
+func (s *FSSuite) SetUpTest(c *check.C) {
+	chmodFileFunc = (*os.File).Chmod
+	chownFileFunc = (*os.File).Chown
+	chtimesFunc = os.Chtimes
+	createTempFunc = os.CreateTemp
+	openFileFunc = os.OpenFile
+	mkDirFunc = os.Mkdir
+	ioCopyFunc = io.Copy
+	renameFunc = os.Rename
+
+	modeFunc = GetMode
+	ownerFunc = GetOwner
+	timesFunc = GetTimes
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
 func (s *FSSuite) TestList(c *check.C) {
 	tmpDir := c.MkDir()
 
