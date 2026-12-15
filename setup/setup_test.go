@@ -219,7 +219,7 @@ func (s *SetupSuite) TestUninstallForeignUnit(c *C) {
 	c.Assert(fsutil.IsExist(callsLog), Equals, false)
 }
 
-func (s *SetupSuite) TestServiceUnitSpecifiers(c *C) {
+func (s *SetupSuite) TestServiceUnitEscaping(c *C) {
 	app := s.generateApp()
 	app.Name = "App 100% ready"
 	app.DocsURL = "https://example.com/docs%20page"
@@ -251,6 +251,23 @@ func (s *SetupSuite) TestServiceUnitSpecifiers(c *C) {
 
 	c.Assert(strings.Contains(unit, `"--percent=100%%"`), Equals, true,
 		Commentf("option with percent sign is not escaped:\n%s", unit))
+
+	// Semicolon must not be passed as a separate word, because systemd uses it
+	// as a command separator
+	app.Options = []string{"--foo", ";", "bar"}
+
+	unit = string(generateServiceUnit(app, bin))
+
+	c.Assert(strings.Contains(unit, `--foo ";" bar`), Equals, true,
+		Commentf("semicolon is not quoted:\n%s", unit))
+
+	// Semicolon inside an argument is quoted as well
+	app.Options = []string{"--foo=a;b"}
+
+	unit = string(generateServiceUnit(app, bin))
+
+	c.Assert(strings.Contains(unit, `"--foo=a;b"`), Equals, true,
+		Commentf("semicolon inside argument is not quoted:\n%s", unit))
 
 	// Path in StandardError is escaped too
 	logDir = c.MkDir() + "/100%dir"

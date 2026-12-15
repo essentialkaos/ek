@@ -719,9 +719,9 @@ func generateServiceUnit(app App, bin binaryInfo) []byte {
 }
 
 // escapeArg quotes argument for systemd unit file if it contains characters with
-// special meaning (see systemd.syntax(7))
+// special meaning (see systemd.syntax(7) and systemd.service(5))
 func escapeArg(arg string) string {
-	if arg != "" && !strings.ContainsAny(arg, " \t\"'\\$%") {
+	if arg != "" && !strings.ContainsAny(arg, " \t\"'\\$%;") {
 		return arg
 	}
 
