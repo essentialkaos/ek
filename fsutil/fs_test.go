@@ -986,6 +986,13 @@ func (s *FSSuite) TestCopyAttr(c *check.C) {
 
 	c.Assert(CopyAttr(tmpFile1, tmpFile2), check.IsNil)
 
+	// Mode and modification time are copied to the target
+	c.Assert(GetMode(tmpFile2), check.Equals, os.FileMode(0600))
+
+	mTime, err := GetMTime(tmpFile2)
+	c.Assert(err, check.IsNil)
+	c.Assert(mTime.Unix(), check.Equals, int64(946674000))
+
 	c.Assert(copyAttributes("/not_exist_source", tmpFile2), check.ErrorMatches, `error while reading source object mode`)
 	c.Assert(copyAttributes(tmpFile1, "/not_exist_target"), check.ErrorMatches, `error while reading target object mode`)
 	modeFunc = func(f string) os.FileMode { return 0644 }
@@ -1007,7 +1014,15 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 
 	c.Assert(os.WriteFile(tmpFile, []byte("X"), 0644), check.IsNil)
 
+	var (
+		openPath  string
+		openCalls int
+	)
+
 	openFileFunc = func(name string, flag int, perm os.FileMode) (*os.File, error) {
+		openPath = name
+		openCalls++
+
 		return os.Open(tmpFile)
 	}
 
@@ -1023,8 +1038,19 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 		}
 		return 0644
 	}
-	chmodFileFunc = func(f *os.File, m os.FileMode) error { return fmt.Errorf("Error1") }
+	var chmodFile string
+
+	chmodFileFunc = func(f *os.File, m os.FileMode) error {
+		chmodFile = f.Name()
+		return fmt.Errorf("Error1")
+	}
 	c.Assert(copyAttributes("/source", "/target"), check.ErrorMatches, `Error1`)
+
+	// Target is opened by path and permissions are set through its descriptor
+	c.Assert(openPath, check.Equals, "/target")
+	c.Assert(openCalls, check.Equals, 1)
+	c.Assert(chmodFile, check.Equals, tmpFile)
+
 	modeFunc = func(f string) os.FileMode { return 0644 }
 	chmodFileFunc = (*os.File).Chmod
 
@@ -1034,8 +1060,16 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 		}
 		return 2, 2, nil
 	}
-	chownFileFunc = func(f *os.File, uid, gid int) error { return fmt.Errorf("Error2") }
+	var chownFile string
+
+	chownFileFunc = func(f *os.File, uid, gid int) error {
+		chownFile = f.Name()
+		return fmt.Errorf("Error2")
+	}
 	c.Assert(copyAttributes("/source", "/target"), check.ErrorMatches, `Error2`)
+
+	c.Assert(chownFile, check.Equals, tmpFile)
+
 	ownerFunc = func(f string) (int, int, error) { return 1, 1, nil }
 	chownFileFunc = (*os.File).Chown
 
@@ -1048,7 +1082,14 @@ func (s *FSSuite) TestCopyAttrFaked(c *check.C) {
 	chtimesFunc = func(name string, atime time.Time, mtime time.Time) error {
 		return fmt.Errorf("Error3")
 	}
+
+	openCalls = 0
+
 	c.Assert(copyAttributes("/source", "/target"), check.ErrorMatches, `Error3`)
+
+	// Target is not opened when only timestamps must be changed
+	c.Assert(openCalls, check.Equals, 0)
+
 	chtimesFunc = os.Chtimes
 
 	modeFunc = GetMode
@@ -1083,7 +1124,13 @@ func (s *FSSuite) TestMoveFile(c *check.C) {
 
 	c.Assert(MoveFile(tmpFile1, tmpFile2), check.IsNil)
 	c.Assert(MoveFile(tmpFile2, tmpFile1, 0600), check.IsNil)
+
+	// Permissions are applied to the moved file
+	c.Assert(GetMode(tmpFile1), check.Equals, os.FileMode(0600))
+
 	c.Assert(MoveFile(tmpFile4, tmpDir3, 0644), check.IsNil)
+	c.Assert(GetMode(tmpDir3+"/test4.file"), check.Equals, os.FileMode(0644))
+
 	c.Assert(moveFile(tmpFile1, tmpFile5, 0), check.IsNil)
 
 	c.Assert(moveFile("/not_exist_source", "/not_exist_target", 0644), check.ErrorMatches, `open /not_exist_source: no such file or directory`)
