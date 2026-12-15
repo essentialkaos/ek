@@ -363,8 +363,10 @@ func checkConfigs(app App) error {
 // isValidName returns true if given name is a valid plain file name
 func isValidName(name string) bool {
 	// Empty names, current/parent directory links and any name with a path
-	// separator resolve to a directory instead of a file
-	return name != "" && name != "." && name != ".." && !strings.Contains(name, "/")
+	// separator resolve to a directory instead of a file, and names with
+	// control characters break the structure of the generated systemd unit
+	return name != "" && name != "." && name != ".." &&
+		!strings.Contains(name, "/") && !hasControlChars(name)
 }
 
 // checkUnitFields checks if application fields used in systemd unit are valid

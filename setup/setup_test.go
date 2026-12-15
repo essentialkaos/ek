@@ -234,6 +234,16 @@ func (s *SetupSuite) TestUninstallForeignUnit(c *C) {
 	c.Assert(fsutil.IsExist(callsLog), Equals, false)
 }
 
+func (s *SetupSuite) TestValidName(c *C) {
+	for _, name := range []string{"", ".", "..", "/", "a/b", "/abs", "bad\nname", "bad\x00name"} {
+		c.Assert(isValidName(name), Equals, false, Commentf("name %q must be invalid", name))
+	}
+
+	for _, name := range []string{"app", "app.knf", ".hidden", "a..b", "app name"} {
+		c.Assert(isValidName(name), Equals, true, Commentf("name %q must be valid", name))
+	}
+}
+
 func (s *SetupSuite) TestStopServiceErrors(c *C) {
 	dir := c.MkDir()
 
@@ -357,6 +367,15 @@ func (s *SetupSuite) TestAux(c *C) {
 
 	c.Assert(checkForInstall(app, bin), DeepEquals, errors.New("configuration file name \"abcd/test1.knf\" is invalid"))
 	c.Assert(checkForUninstall(app, bin), DeepEquals, errors.New("configuration file name \"abcd/test1.knf\" is invalid"))
+
+	// Name with control characters breaks the structure of the unit file
+	app = s.generateApp()
+	app.Configs = []Config{
+		{"bad\nname.knf", []byte("[main]\n  test: 1\n\n"), 0},
+	}
+
+	c.Assert(checkForInstall(app, bin), DeepEquals, errors.New("configuration file name \"bad\\nname.knf\" is invalid"))
+	c.Assert(checkForUninstall(app, bin), DeepEquals, errors.New("configuration file name \"bad\\nname.knf\" is invalid"))
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
