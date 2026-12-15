@@ -9,6 +9,13 @@ package signal
 //                                                                                    //
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+import (
+	"os"
+	"syscall"
+)
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
 const (
 	ABRT   = 0  // ❗ ABRT signal code
 	ALRM   = 1  // ❗ ALRM signal code
@@ -45,14 +52,25 @@ const (
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // ❗ Send sends the given signal to the process with the specified pid
-func Send(pid int, signal int) error {
+func Send(pid int, signal syscall.Signal) error {
+	panic("UNSUPPORTED")
+}
+
+// ❗ GetByName returns the signal matching the given name or an error if it is unknown
+func GetByName(name string) (syscall.Signal, error) {
+	panic("UNSUPPORTED")
+}
+
+// ❗ GetByCode returns the signal matching the given numeric code or an error if it
+// is unknown
+func GetByCode(code int) (syscall.Signal, error) {
 	panic("UNSUPPORTED")
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // ❗ Handlers maps signals to their associated handler functions
-type Handlers map[int]func()
+type Handlers map[os.Signal]func()
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 

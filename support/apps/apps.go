@@ -141,6 +141,30 @@ func LXC() support.App {
 	return ExtractVersion("lxc --version", 0, 0)
 }
 
+// Nginx extracts version info from nginx command output
+func Nginx() support.App {
+	info := ExtractVersion("nginx -v", 0, 2)
+	info.Version = strutil.ReadField(info.Version, 1, false, '/')
+
+	return info
+}
+
+// Webkaos extracts version info from webkaos command output
+func Webkaos() support.App {
+	info := ExtractVersion("webkaos -v", 0, 2)
+	info.Version = strutil.ReadField(info.Version, 1, false, '/')
+
+	return info
+}
+
+// OpenResty extracts version info from OpenResty command output
+func OpenResty() support.App {
+	info := Nginx()
+	info.Name = "openresty"
+
+	return info
+}
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // execVersionCmd execs command and returns output as a string
