@@ -1,4 +1,4 @@
-//go:build linux || darwin || freebsd
+//go:build !windows
 
 // Package signal provides methods for handling POSIX signals
 package signal

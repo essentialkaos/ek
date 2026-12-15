@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build !windows
 
 // Package lock provides methods for working with lock files
 package lock

@@ -16,9 +16,9 @@ import (
 
 // IsWorks returns true if process with PID from PID file is working
 func IsWorks(name string) bool {
-	pid, err := Get(name)
+	pid := Get(name)
 
-	if err != nil {
+	if pid == -1 {
 		return false
 	}
 

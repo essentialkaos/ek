@@ -1,4 +1,4 @@
-//go:build !linux && !darwin && !freebsd
+//go:build !linux && !darwin
 
 // Package initsystem provides methods for working with different init systems
 package initsystem
