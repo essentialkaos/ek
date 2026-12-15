@@ -219,6 +219,50 @@ func (s *SetupSuite) TestUninstallForeignUnit(c *C) {
 	c.Assert(fsutil.IsExist(callsLog), Equals, false)
 }
 
+func (s *SetupSuite) TestServiceUnitSpecifiers(c *C) {
+	app := s.generateApp()
+	app.Name = "App 100% ready"
+	app.DocsURL = "https://example.com/docs%20page"
+	app.User = "app%user"
+	app.WorkingDir = "/srv/100%dir"
+	app.Identifier = "APP%"
+
+	bin := s.generateBin()
+
+	unit := string(generateServiceUnit(app, bin))
+
+	// Percent signs are escaped, because systemd resolves specifiers in these
+	// values and an unknown specifier makes systemd discard the whole value
+	for _, directive := range []string{
+		"Description=App 100%% ready\n",
+		"Documentation=https://example.com/docs%%20page\n",
+		"User=app%%user\n",
+		"WorkingDirectory=/srv/100%%dir\n",
+		"SyslogIdentifier=APP%%\n",
+	} {
+		c.Assert(strings.Contains(unit, directive), Equals, true,
+			Commentf("no %q in generated unit:\n%s", directive, unit))
+	}
+
+	// Arguments in ExecStart are escaped the same way
+	app.Options = []string{"--percent=100%"}
+
+	unit = string(generateServiceUnit(app, bin))
+
+	c.Assert(strings.Contains(unit, `"--percent=100%%"`), Equals, true,
+		Commentf("option with percent sign is not escaped:\n%s", unit))
+
+	// Path in StandardError is escaped too
+	logDir = c.MkDir() + "/100%dir"
+
+	c.Assert(os.MkdirAll(logDir, 0755), IsNil)
+
+	unit = string(generateServiceUnit(app, bin))
+
+	c.Assert(strings.Contains(unit, "StandardError=file:"+strings.ReplaceAll(bin.LogDir(), "%", "%%")+"/startup.log"),
+		Equals, true, Commentf("log path with percent sign is not escaped:\n%s", unit))
+}
+
 func (s *SetupSuite) TestAux(c *C) {
 	curBin, err := getBinaryInfo()
 
