@@ -158,10 +158,19 @@ func (app App) Uninstall(full bool) error {
 		return err
 	}
 
+	// systemd configuration must be reloaded only when the unit file is
+	// removed, otherwise a failed reload breaks uninstall of a not installed
+	// application
+	unitInstalled := bin.IsServiceInstalled()
+
 	err = uninstallFiles(app, bin, full)
 
 	if err != nil {
 		return err
+	}
+
+	if !unitInstalled {
+		return nil
 	}
 
 	err = reloadSystemd()
