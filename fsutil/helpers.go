@@ -95,8 +95,9 @@ func CopyFile(from, to string, perms ...os.FileMode) error {
 // directory, the source filename is used
 //
 // Note that the target directory must not be writable by untrusted users: the
-// temporary file name is predictable and the file is renamed by path, so anyone
-// able to replace entries in this directory can interfere with the operation
+// temporary file is created in this directory with a name derived from the
+// target file name and the target is replaced by path, so anyone able to
+// replace entries in this directory can interfere with the operation
 //
 // Note that a symbolic link to a file at the target path is replaced by a
 // regular file rather than followed, while a symbolic link to a directory is
@@ -306,8 +307,9 @@ func CountLines(file string) (int, error) {
 // otherwise perms are used (0644 by default)
 //
 // Note that the target directory must not be writable by untrusted users: the
-// temporary file name is predictable and the file is renamed by path, so anyone
-// able to replace entries in this directory can interfere with the operation
+// temporary file is created in this directory with a name derived from the
+// target file name and the target is replaced by path, so anyone able to
+// replace entries in this directory can interfere with the operation
 func WriteAtomic(file string, data []byte, perms ...os.FileMode) error {
 	dir := path.Dir(file)
 

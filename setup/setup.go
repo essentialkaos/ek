@@ -34,6 +34,13 @@ import (
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // App contains basic application configuration
+//
+// Note that the name of the service and the name of the installed binary are
+// taken from the name of the running executable, so the Name field is used only
+// as the unit description
+//
+// Note that configuration files are chowned to the service user (User field),
+// so this user must exist by the time of installation
 type App struct {
 	Name       string   // Application name
 	Options    []string // List of options
@@ -54,6 +61,12 @@ type App struct {
 // Config contains configuration file data
 //
 // Note that all configurations are stored in /etc
+//
+// Note that a configuration file is created only when it does not exist, and a
+// configuration without data is never created and never removed; on uninstall
+// a file is removed only when its content is exactly the same as Data
+//
+// Note that Mode is used only when the file is created (0640 by default)
 type Config struct {
 	Name string      // File name
 	Data []byte      // Data
@@ -110,6 +123,12 @@ var systemctlBin = "/usr/bin/systemctl"
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Install installs or reinstalls application on the system
+//
+// Note that the service is not started or enabled, it must be done by the
+// user
+//
+// Note that an error is returned when systemd configuration can't be reloaded
+// after the installation
 func (app App) Install() error {
 	bin, err := getBinaryInfo()
 
@@ -139,6 +158,16 @@ func (app App) Install() error {
 }
 
 // Uninstall uninstalls application from the system
+//
+// Note that the service is stopped and disabled before the unit file is
+// removed
+//
+// Note that configuration files (only ones with unmodified content) and the
+// directory for logs are removed only when full is true
+//
+// Note that uninstall is idempotent, so it completes the cleanup of a partially
+// uninstalled application, and an error is returned when systemd configuration
+// can't be reloaded after the unit file is removed
 func (app App) Uninstall(full bool) error {
 	bin, err := getBinaryInfo()
 
