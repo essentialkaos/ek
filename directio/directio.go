@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux || darwin
 
 // Package directio provides methods for reading/writing files with direct io
 package directio

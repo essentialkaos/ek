@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux || darwin
 
 // Package input provides methods for reading user input
 package input

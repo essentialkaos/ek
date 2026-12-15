@@ -28,18 +28,3 @@ func IsTMUX() (bool, error) {
 func IsSystemd() bool {
 	panic("UNSUPPORTED")
 }
-
-// ❗ GetSize returns the terminal width (columns) and height (rows)
-func GetSize() (int, int) {
-	panic("UNSUPPORTED")
-}
-
-// ❗ GetWidth returns the terminal width in columns
-func GetWidth() int {
-	panic("UNSUPPORTED")
-}
-
-// ❗ GetHeight returns the terminal height in rows
-func GetHeight() int {
-	panic("UNSUPPORTED")
-}
