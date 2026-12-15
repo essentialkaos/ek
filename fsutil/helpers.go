@@ -416,18 +416,19 @@ func copyFileAtomic(from, to string, perms os.FileMode) (err error) {
 		return fmt.Errorf("can't copy file to temporary file: %w", err)
 	}
 
-	// Permissions are set through the descriptor, because chmod by path can be
-	// redirected to another file with a symbolic link
-	err = chmodFileFunc(fd, perms)
-
-	if err != nil {
-		return fmt.Errorf("can't set permissions for temporary file: %w", err)
-	}
-
 	err = fd.Sync()
 
 	if err != nil {
 		return fmt.Errorf("can't sync temporary file: %w", err)
+	}
+
+	// Permissions are set through the descriptor, because chmod by path can be
+	// redirected to another file with a symbolic link, and after sync, so the
+	// temporary file stays private until the rename
+	err = chmodFileFunc(fd, perms)
+
+	if err != nil {
+		return fmt.Errorf("can't set permissions for temporary file: %w", err)
 	}
 
 	err = fd.Close()
@@ -624,18 +625,19 @@ func writeAtomic(file string, data []byte, perms os.FileMode) (err error) {
 		return fmt.Errorf("can't write temporary file: %w", err)
 	}
 
-	// Permissions are set through the descriptor, because chmod by path can be
-	// redirected to another file with a symbolic link
-	err = chmodFileFunc(fd, perms)
-
-	if err != nil {
-		return fmt.Errorf("can't set permissions for temporary file: %w", err)
-	}
-
 	err = fd.Sync()
 
 	if err != nil {
 		return fmt.Errorf("can't sync temporary file: %w", err)
+	}
+
+	// Permissions are set through the descriptor, because chmod by path can be
+	// redirected to another file with a symbolic link, and after sync, so the
+	// temporary file stays private until the rename
+	err = chmodFileFunc(fd, perms)
+
+	if err != nil {
+		return fmt.Errorf("can't set permissions for temporary file: %w", err)
 	}
 
 	err = fd.Close()
