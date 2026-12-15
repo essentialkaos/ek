@@ -909,6 +909,29 @@ func (s *FSSuite) TestCopyFileAtomicSymlink(c *check.C) {
 	c.Assert(readTestFile(c, tmpFile2), check.Equals, "TEST2\n")
 }
 
+func (s *FSSuite) TestCopyFileAtomicSymlinkToDir(c *check.C) {
+	tmpDir := c.MkDir()
+	realDir := c.MkDir()
+	tmpFile := tmpDir + "/test1.file"
+	linkDir := tmpDir + "/link.dir"
+
+	c.Assert(os.WriteFile(tmpFile, []byte("TEST\n"), 0644), check.IsNil)
+	c.Assert(os.Symlink(realDir, linkDir), check.IsNil)
+
+	c.Assert(CopyFileAtomic(tmpFile, linkDir), check.IsNil)
+
+	// Unlike a symlink to a file, a symlink to a directory is followed: the
+	// file is copied into the linked directory and the symlink stays in place
+	c.Assert(IsLink(linkDir), check.Equals, true)
+	c.Assert(IsDir(linkDir), check.Equals, true)
+
+	c.Assert(IsExist(realDir+"/test1.file"), check.Equals, true)
+	c.Assert(readTestFile(c, realDir+"/test1.file"), check.Equals, "TEST\n")
+	c.Assert(GetMode(realDir+"/test1.file"), check.Equals, os.FileMode(0644))
+
+	c.Assert(readTestFile(c, tmpFile), check.Equals, "TEST\n")
+}
+
 func (s *FSSuite) TestCopyAttr(c *check.C) {
 	tmpDir := c.MkDir()
 	tmpFile1 := tmpDir + "/test1.file"
