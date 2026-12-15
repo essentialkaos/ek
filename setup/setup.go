@@ -297,6 +297,12 @@ func checkForInstall(app App, bin binaryInfo) error {
 		return err
 	}
 
+	err = checkServiceUser(app)
+
+	if err != nil {
+		return err
+	}
+
 	if app.ReloadSignal != "" {
 		_, err := signal.GetByName(app.ReloadSignal)
 
@@ -432,6 +438,21 @@ func checkUnitFields(app App) error {
 		if hasControlChars(opt) {
 			return fmt.Errorf("option %d contains control characters", i)
 		}
+	}
+
+	return nil
+}
+
+// checkServiceUser checks if service user exists
+func checkServiceUser(app App) error {
+	if app.User == "" {
+		return nil
+	}
+
+	_, err := system.LookupUser(app.User)
+
+	if err != nil {
+		return fmt.Errorf("can't get info about service user %q: %w", app.User, err)
 	}
 
 	return nil

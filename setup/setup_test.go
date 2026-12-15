@@ -287,6 +287,18 @@ func (s *SetupSuite) TestUnitFields(c *C) {
 	}), IsNil)
 }
 
+func (s *SetupSuite) TestServiceUser(c *C) {
+	// Existing user is accepted
+	c.Assert(checkServiceUser(App{User: "nobody"}), IsNil)
+
+	// User is optional
+	c.Assert(checkServiceUser(App{}), IsNil)
+
+	// Unknown user is rejected
+	c.Assert(checkServiceUser(App{User: "no_such_user_zzz"}), ErrorMatches,
+		`can't get info about service user "no_such_user_zzz".*`)
+}
+
 func (s *SetupSuite) TestReloadSystemd(c *C) {
 	dir := c.MkDir()
 
@@ -513,6 +525,13 @@ func (s *SetupSuite) TestAux(c *C) {
 
 	c.Assert(checkForInstall(app, bin), DeepEquals, errors.New("configuration file name \"bad\\nname.knf\" is invalid"))
 	c.Assert(checkForUninstall(app, bin), DeepEquals, errors.New("configuration file name \"bad\\nname.knf\" is invalid"))
+
+	// Unknown service user is rejected before anything is installed
+	app = s.generateApp()
+	app.User = "no_such_user_zzz"
+
+	c.Assert(checkForInstall(app, bin), ErrorMatches,
+		`can't get info about service user "no_such_user_zzz".*`)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
