@@ -55,3 +55,9 @@ func (u *User) IsSudo() bool {
 func (u *User) GroupList() []string {
 	panic("UNSUPPORTED")
 }
+
+// ❗ CurrentTTY returns the path of the TTY attached to the current process, or an empty
+// string if none
+func CurrentTTY() string {
+	panic("UNSUPPORTED")
+}
