@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"syscall"
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -489,9 +490,10 @@ func copyAttributes(from, to string) error {
 
 	// Descriptor is opened only when mode or ownership must be changed, so
 	// they are set through it and can't be redirected to another file with a
-	// symbolic link
+	// symbolic link; non-blocking mode is used, because opening a FIFO for
+	// reading blocks until a writer appears
 	if fMode != tMode || fUID != tUID || fGID != tGID {
-		fd, err := openFileFunc(to, os.O_RDONLY, 0)
+		fd, err := openFileFunc(to, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 
 		if err != nil {
 			return err
