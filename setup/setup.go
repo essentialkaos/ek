@@ -300,6 +300,13 @@ func checkForUninstall(app App, bin binaryInfo) error {
 		return err
 	}
 
+	// Application is not installed anymore, so there is nothing to uninstall
+	// and the operation is considered complete; this also allows retrying an
+	// uninstall that failed after the binary was removed
+	if !fsutil.IsExist(bin.BinInstallPath()) {
+		return nil
+	}
+
 	if !bin.IsBinInstalled() {
 		return fmt.Errorf("binary is not installed (new binary?)")
 	}
@@ -606,10 +613,10 @@ func uninstallConfigurationFiles(app App) error {
 			continue
 		}
 
-		err := os.Remove(filePath)
+		err := removeFile(filePath, "configuration file")
 
 		if err != nil {
-			return fmt.Errorf("can't delete configuration file %q: %w", filePath, err)
+			return err
 		}
 	}
 

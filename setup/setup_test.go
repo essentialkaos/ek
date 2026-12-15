@@ -164,7 +164,9 @@ func (s *SetupSuite) TestAux(c *C) {
 	c.Assert(bin.Name, Not(Equals), "")
 
 	c.Assert(checkForInstall(app, bin), NotNil)
-	c.Assert(checkForUninstall(app, bin), NotNil)
+
+	// Nothing is installed, so uninstall is considered complete
+	c.Assert(checkForUninstall(app, bin), IsNil)
 
 	app = s.generateApp()
 	app.Configs = []Config{
