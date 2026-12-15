@@ -317,7 +317,8 @@ func (s *SetupSuite) TestReloadSystemd(c *C) {
 
 	systemctlBin = script
 
-	c.Assert(reloadSystemd(), ErrorMatches, `can't reload systemd configuration: timeout exceeded`)
+	c.Assert(reloadSystemd(), ErrorMatches,
+		`can't reload systemd configuration: timeout exceeded \(systemctl daemon-reload didn't finish in 1s\)`)
 }
 
 func (s *SetupSuite) TestConfigOwner(c *C) {
@@ -408,7 +409,8 @@ func (s *SetupSuite) TestStopServiceErrors(c *C) {
 
 	systemctlBin = script
 
-	c.Assert(stopService(bin), ErrorMatches, `can't stop service "test1.service": timeout exceeded`)
+	c.Assert(stopService(bin), ErrorMatches,
+		`can't stop service "test1.service": timeout exceeded \(systemctl stop test1.service didn't finish in 1s\)`)
 
 	// Disable failure is reported
 	script = dir + "/failing-disable"

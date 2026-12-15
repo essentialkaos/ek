@@ -454,14 +454,32 @@ func runSystemctl(timeout time.Duration, args ...string) error {
 
 	defer cancel()
 
-	err := exec.CommandContext(ctx, systemctlBin, args...).Run()
+	var errBuf bytes.Buffer
+
+	cmd := exec.CommandContext(ctx, systemctlBin, args...)
+
+	// Reason of the error is printed by systemctl to stderr, so it is captured
+	// and included in the returned error
+	cmd.Stderr = &errBuf
+
+	// Wait for captured output is bounded, because a child process can keep
+	// the pipe open longer than systemctl itself lives
+	cmd.WaitDelay = time.Second
+
+	err := cmd.Run()
 
 	if err == nil {
 		return nil
 	}
 
 	if ctx.Err() == context.DeadlineExceeded {
-		return errSystemctlTimeout
+		return fmt.Errorf("%w (systemctl %s didn't finish in %s)",
+			errSystemctlTimeout, strings.Join(args, " "), timeout,
+		)
+	}
+
+	if errBuf.Len() != 0 {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(errBuf.String()))
 	}
 
 	return err
