@@ -49,12 +49,14 @@ func (s *SetupSuite) SetUpTest(c *C) {
 
 	// Tests must never run the real systemctl
 	systemctlBin = "/bin/true"
+	systemctlTimeout = 30 * time.Second
 	systemctlStopTimeout = 120 * time.Second
 }
 
 func (s *SetupSuite) TearDownTest(c *C) {
 	chownFunc = os.Chown
 	systemctlBin = "/usr/bin/systemctl"
+	systemctlTimeout = 30 * time.Second
 	systemctlStopTimeout = 120 * time.Second
 }
 
@@ -188,6 +190,15 @@ func (s *SetupSuite) TestUninstall(c *C) {
 
 	c.Assert(fsutil.IsLink(configDir+"/test1.knf"), Equals, true)
 	c.Assert(readTestFile(c, configDir+"/target.knf"), Equals, "[main]\n  test: 1\n\n")
+
+	// Directory at the config path is not removed
+	c.Assert(os.Remove(configDir+"/test1.knf"), IsNil)
+	c.Assert(os.Mkdir(configDir+"/test1.knf", 0755), IsNil)
+
+	c.Assert(installFiles(app, bin), IsNil)
+	c.Assert(uninstallFiles(app, bin, true), IsNil)
+
+	c.Assert(fsutil.IsDir(configDir+"/test1.knf"), Equals, true)
 }
 
 func (s *SetupSuite) TestUninstallErrors(c *C) {
@@ -244,12 +255,130 @@ func (s *SetupSuite) TestValidName(c *C) {
 	}
 }
 
+func (s *SetupSuite) TestUnitFields(c *C) {
+	// Control characters are rejected in every field used in the unit
+	c.Assert(checkUnitFields(App{Name: "x\nExecStartPre=/bin/id"}),
+		ErrorMatches, `field Name contains control characters`)
+	c.Assert(checkUnitFields(App{DocsURL: "a\rb"}),
+		ErrorMatches, `field DocsURL contains control characters`)
+	c.Assert(checkUnitFields(App{User: "a\x00b"}),
+		ErrorMatches, `field User contains control characters`)
+	c.Assert(checkUnitFields(App{WorkingDir: "a\nb"}),
+		ErrorMatches, `field WorkingDir contains control characters`)
+	c.Assert(checkUnitFields(App{Identifier: "a\x7fb"}),
+		ErrorMatches, `field Identifier contains control characters`)
+	c.Assert(checkUnitFields(App{Options: []string{"ok", "bad\narg"}}),
+		ErrorMatches, `option 1 contains control characters`)
+
+	// Ordinary values pass
+	c.Assert(checkUnitFields(App{
+		Name: "Test App", DocsURL: "https://x.com", User: "nobody",
+		WorkingDir: "/srv/test", Identifier: "TEST",
+		Options: []string{"--config", "/etc/test.knf"},
+	}), IsNil)
+}
+
+func (s *SetupSuite) TestReloadSystemd(c *C) {
+	dir := c.MkDir()
+
+	// Successful reload
+	script := dir + "/success"
+
+	c.Assert(os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0755), IsNil)
+
+	systemctlBin = script
+
+	c.Assert(reloadSystemd(), IsNil)
+
+	// Failed reload
+	script = dir + "/failure"
+
+	c.Assert(os.WriteFile(script, []byte("#!/bin/sh\nexit 1\n"), 0755), IsNil)
+
+	systemctlBin = script
+
+	c.Assert(reloadSystemd(), ErrorMatches, `can't reload systemd configuration: exit status 1`)
+
+	// Reload that doesn't finish in time
+	systemctlTimeout = time.Second
+
+	script = dir + "/timeout"
+
+	c.Assert(os.WriteFile(script, []byte("#!/bin/sh\nsleep 5\n"), 0755), IsNil)
+
+	systemctlBin = script
+
+	c.Assert(reloadSystemd(), ErrorMatches, `can't reload systemd configuration: timeout exceeded`)
+}
+
+func (s *SetupSuite) TestConfigOwner(c *C) {
+	file := configDir + "/test.knf"
+
+	c.Assert(os.WriteFile(file, []byte("DATA"), 0644), IsNil)
+
+	// Ownership is set through the injection point
+	var fileUID, fileGID int
+
+	chownFunc = func(name string, uid, gid int) error {
+		c.Assert(name, Equals, file)
+
+		fileUID, fileGID = uid, gid
+
+		return nil
+	}
+
+	c.Assert(setConfigOwner(file, 1000, 1001), IsNil)
+	c.Assert(fileUID, Equals, 1000)
+	c.Assert(fileGID, Equals, 1001)
+
+	// File is removed when ownership can't be set, so the next install can
+	// create and chown it again
+	chownFunc = func(name string, uid, gid int) error {
+		return errors.New("Error1")
+	}
+
+	c.Assert(setConfigOwner(file, 1000, 1001), ErrorMatches,
+		`can't set ownership for configuration file .*: Error1`)
+	c.Assert(fsutil.IsExist(file), Equals, false)
+}
+
+func (s *SetupSuite) TestIsBinInstalled(c *C) {
+	// Checksums are empty when file can't be read, and empty checksums must not
+	// be considered equal to each other
+	c.Assert(os.Mkdir(binaryDir+"/test1", 0755), IsNil)
+
+	bin := binaryInfo{File: logDir, Name: "test1"}
+
+	c.Assert(bin.Checksum(), Equals, "")
+	c.Assert(bin.IsBinInstalled(), Equals, false)
+
+	// Installed binary is detected by checksum
+	source := c.MkDir() + "/test2"
+
+	c.Assert(os.WriteFile(source, []byte("BINARY"), 0755), IsNil)
+	c.Assert(fsutil.CopyFile(source, binaryDir+"/test2", 0755), IsNil)
+
+	bin = binaryInfo{File: source, Name: "test2"}
+
+	c.Assert(bin.IsBinInstalled(), Equals, true)
+}
+
 func (s *SetupSuite) TestStopServiceErrors(c *C) {
 	dir := c.MkDir()
+	callsLog := dir + "/calls.log"
+	recorder := dir + "/recorder"
+
+	c.Assert(os.WriteFile(recorder, []byte("#!/bin/sh\necho \"$@\" >> "+callsLog+"\n"), 0755), IsNil)
+
+	systemctlBin = recorder
 
 	bin := s.generateBin()
 
-	// Unit file must exist, otherwise stopService does nothing
+	// Service is not installed, so systemctl must not be called at all
+	c.Assert(stopService(bin), IsNil)
+	c.Assert(fsutil.IsExist(callsLog), Equals, false)
+
+	// Unit file must exist for the other cases
 	c.Assert(os.WriteFile(bin.ServiceUnitPath(), []byte("unit"), 0644), IsNil)
 
 	// Stop failure is tolerated, because service can be already stopped

@@ -72,8 +72,8 @@ type binaryInfo struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// _SYSTEMCTL_TIMEOUT is timeout for systemctl calls
-const _SYSTEMCTL_TIMEOUT time.Duration = 30 * time.Second
+// systemctlTimeout is timeout for systemctl calls
+var systemctlTimeout = 30 * time.Second
 
 // systemctlStopTimeout is timeout for stopping the service; systemd stops a
 // service for 90 seconds (TimeoutStopSec) before it kills it, so the timeout
@@ -440,7 +440,7 @@ func runSystemctl(timeout time.Duration, args ...string) error {
 
 // reloadSystemd reloads systemd configuration
 func reloadSystemd() error {
-	err := runSystemctl(_SYSTEMCTL_TIMEOUT, "daemon-reload")
+	err := runSystemctl(systemctlTimeout, "daemon-reload")
 
 	if err != nil {
 		return fmt.Errorf("can't reload systemd configuration: %w", err)
@@ -468,7 +468,7 @@ func stopService(bin binaryInfo) error {
 
 	// The unit is disabled before its file is removed, because disable reads
 	// the [Install] section of the unit
-	err = runSystemctl(_SYSTEMCTL_TIMEOUT, "disable", unitName)
+	err = runSystemctl(systemctlTimeout, "disable", unitName)
 
 	if err != nil {
 		return fmt.Errorf("can't disable service %q: %w", unitName, err)

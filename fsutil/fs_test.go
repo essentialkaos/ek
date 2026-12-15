@@ -51,6 +51,10 @@ func (s *FSSuite) SetUpTest(c *check.C) {
 	modeFunc = GetMode
 	ownerFunc = GetOwner
 	timesFunc = GetTimes
+
+	// Flags of the fake user are switched by tests in the same way
+	useFakeUser = false
+	getUserError = false
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
