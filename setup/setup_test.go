@@ -173,6 +173,18 @@ func (s *SetupSuite) TestUninstall(c *C) {
 	c.Assert(uninstallFiles(app, bin, true), IsNil)
 
 	c.Assert(readTestFile(c, configDir+"/test1.knf"), Equals, "MODIFIED")
+
+	// Configuration file replaced by a symbolic link is not removed, even if
+	// the linked file has exactly the same content
+	c.Assert(os.Remove(configDir+"/test1.knf"), IsNil)
+	c.Assert(os.WriteFile(configDir+"/target.knf", []byte("[main]\n  test: 1\n\n"), 0644), IsNil)
+	c.Assert(os.Symlink(configDir+"/target.knf", configDir+"/test1.knf"), IsNil)
+
+	c.Assert(installFiles(app, bin), IsNil)
+	c.Assert(uninstallFiles(app, bin, true), IsNil)
+
+	c.Assert(fsutil.IsLink(configDir+"/test1.knf"), Equals, true)
+	c.Assert(readTestFile(c, configDir+"/target.knf"), Equals, "[main]\n  test: 1\n\n")
 }
 
 func (s *SetupSuite) TestUninstallErrors(c *C) {

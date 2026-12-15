@@ -624,8 +624,25 @@ func uninstallConfigurationFiles(app App) error {
 	return nil
 }
 
-// isUnchangedConfig returns true if file exists and contains exactly the given data
+// isUnchangedConfig returns true if file is a regular file with exactly the given data
 func isUnchangedConfig(file string, data []byte) bool {
+	fi, err := os.Lstat(file)
+
+	if err != nil {
+		return false
+	}
+
+	// Symbolic links, directories and special files are never considered
+	// unchanged, so they are never removed
+	if !fi.Mode().IsRegular() {
+		return false
+	}
+
+	// Size is checked before reading, so a huge file is never read in full
+	if fi.Size() != int64(len(data)) {
+		return false
+	}
+
 	fileData, err := os.ReadFile(file)
 
 	if err != nil {
