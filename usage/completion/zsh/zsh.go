@@ -91,14 +91,43 @@ func genFilesSpec(info *usage.Info, fileGlob string) string {
 	return genFilesSpecForArgs(info.Args, fileGlob)
 }
 
-// genFilesSpecForArgs generates positional argument specification for given
+// genFilesSpecForArgs generates positional argument specifications for given
 // argument placeholders
 func genFilesSpecForArgs(args []string, fileGlob string) string {
-	if len(args) == 0 {
-		return ""
+	action := escapeSpecArg(genFilesAction(fileGlob))
+
+	var specs []string
+
+	for index, arg := range args {
+		optional := strings.HasPrefix(arg, "?")
+		arg = strings.TrimPrefix(arg, "?")
+
+		isRest := strings.HasSuffix(arg, "…") || strings.HasSuffix(arg, "...")
+		message := escapeSpecArg(arg)
+
+		if message == "" {
+			message = " "
+		}
+
+		var spec string
+
+		switch {
+		case isRest:
+			spec = fmt.Sprintf("*:%s:%s", message, action)
+		case optional:
+			spec = fmt.Sprintf("%d::%s:%s", index+1, message, action)
+		default:
+			spec = fmt.Sprintf("%d:%s:%s", index+1, message, action)
+		}
+
+		specs = append(specs, quoteZshString(spec))
+
+		if isRest {
+			break
+		}
 	}
 
-	return quoteZshString("*: :" + escapeSpecArg(genFilesAction(fileGlob)))
+	return strings.Join(specs, " ")
 }
 
 // genCommandFilesSpec generates positional argument specification for command

@@ -47,11 +47,11 @@ _test() {
         _arguments -S \
           '(-d --option-ddd -e --option-eee)'{-d,--option-ddd}'[Test option D]' \
           '(-e --option-eee --option-ccc -d --option-ddd)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.(#i)txt"' \
-          '*: :_files -g "*.(#i)txt"' && ret=0
+          '*:file…:_files -g "*.(#i)txt"' && ret=0
         ;;
       *)
         _arguments -S \
-          '*: :_files -g "*.(#i)txt"' && ret=0
+          '*:file…:_files -g "*.(#i)txt"' && ret=0
         ;;
     esac
     return ret
@@ -172,20 +172,20 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 
 	info = usage.NewInfo("", "files")
 
-	c.Assert(genFilesSpec(info, "*.(#i)txt"), Equals, `'*: :_files -g "*.(#i)txt"'`)
-	c.Assert(genFilesSpec(info, ""), Equals, `'*: :_files'`)
+	c.Assert(genFilesSpec(info, "*.(#i)txt"), Equals, `'1:files:_files -g "*.(#i)txt"'`)
+	c.Assert(genFilesSpec(info, ""), Equals, `'1:files:_files'`)
 
 	data := Generate(info, nil, "test", "txt")
-	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(#i)txt"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '1:files:_files -g "*.(#i)txt"' && ret=0`), Equals, true)
 
 	data = Generate(info, nil, "test", "txt", "md")
-	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(#i)(txt|md)"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '1:files:_files -g "*.(#i)(txt|md)"' && ret=0`), Equals, true)
 
 	info.AddCommand("clean", "Clean command")
 	data = Generate(info, nil, "test", "txt")
 
 	c.Assert(strings.Contains(data, `    '1: :_test_cmds' \`), Equals, true)
-	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(#i)txt"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '1:files:_files -g "*.(#i)txt"' && ret=0`), Equals, true)
 }
 
 func (s *ZSHSuite) TestCommandHandlers(c *C) {
@@ -381,14 +381,14 @@ func (s *ZSHSuite) TestCommandArgs(c *C) {
 	c.Assert(strings.Contains(data,
 		"      'add')\n"+
 			"        _arguments -S \\\n"+
-			"          '*: :_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"          '1:file:_files -g \"*.(#i)txt\"' && ret=0\n"+
 			"        ;;\n"),
 		Equals, true)
 	c.Assert(strings.Contains(data,
 		"      'list')\n"+
 			"        _arguments -S \\\n"+
 			"          '(-d --dir)'{-d=,--dir=}'[Directory]: :_files -g \"*.(#i)txt\"' \\\n"+
-			"          '*: :_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"          '1:file:_files -g \"*.(#i)txt\"' && ret=0\n"+
 			"        ;;\n"),
 		Equals, true)
 	c.Assert(strings.Contains(data, "      *)"), Equals, false)
@@ -413,10 +413,27 @@ func (s *ZSHSuite) TestCommandArgs(c *C) {
 	c.Assert(strings.Contains(data,
 		"      'add')\n"+
 			"        _arguments -S \\\n"+
-			"          '*: :_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"          '1:file:_files -g \"*.(#i)txt\"' && ret=0\n"+
 			"        ;;\n"),
 		Equals, true)
 	c.Assert(strings.Contains(data, `    '*:: :->cmd_args'`), Equals, true)
+}
+
+func (s *ZSHSuite) TestArgsSpecs(c *C) {
+	info := usage.NewInfo("", "arg1", "?arg2")
+	c.Assert(genFilesSpec(info, ""), Equals, `'1:arg1:_files' '2::arg2:_files'`)
+
+	info = usage.NewInfo("", "file…", "ignored")
+	c.Assert(genFilesSpec(info, ""), Equals, `'*:file…:_files'`)
+
+	info = usage.NewInfo("", "?files...")
+	c.Assert(genFilesSpec(info, ""), Equals, `'*:files...:_files'`)
+
+	info = usage.NewInfo("", "a:b")
+	c.Assert(genFilesSpec(info, ""), Equals, `'1:a\:b:_files'`)
+
+	info = usage.NewInfo("", "?")
+	c.Assert(genFilesSpec(info, ""), Equals, `'1:: :_files'`)
 }
 
 func (s *ZSHSuite) TestAliases(c *C) {
