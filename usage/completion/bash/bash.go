@@ -23,7 +23,7 @@ const _BASH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
 _{{COMPNAME_SAFE}}() {
-  local cur prev cmds opts arg_opts show_files file_glob end_opts cmd i opt prefix
+  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -32,6 +32,7 @@ _{{COMPNAME_SAFE}}() {
   cmds={{COMMANDS}}
   opts={{GLOBAL_OPTIONS}}
   arg_opts={{OPTION_ARGS}}
+  opt_arg_opts={{OPT_ARG_OPTIONS}}
   show_files="{{SHOW_FILES}}"
   file_glob={{FILE_GLOB}}
 
@@ -60,7 +61,7 @@ _{{COMPNAME_SAFE}}() {
   if [[ -z "$end_opts" ]] ; then
     if [[ $cur == -* && $cur == *=* ]] ; then
       opt="${cur%%=*}"
-      if [[ " $arg_opts " == *" $opt "* ]] ; then
+      if [[ " $arg_opts $opt_arg_opts " == *" $opt "* ]] ; then
         prefix="${opt}="
         _{{COMPNAME_SAFE}}_filedir "${cur#*=}" "$file_glob"
         for ((i=0; i<${#COMPREPLY[@]}; i++)); do
@@ -164,6 +165,7 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 		"{{COMMANDS}}", quoteShellString(genCommandsList(info)),
 		"{{GLOBAL_OPTIONS}}", quoteShellString(genGlobalOptionsList(info)),
 		"{{OPTION_ARGS}}", quoteShellString(genOptionsWithArgsList(info)),
+		"{{OPT_ARG_OPTIONS}}", quoteShellString(genOptionalOptionsWithArgsList(info)),
 		"{{COMMANDS_HANDLERS}}", genCommandsHandlers(info),
 		"{{SHOW_FILES}}", showFiles,
 		"{{FILE_GLOB}}", fileGlob,
@@ -278,12 +280,24 @@ func getBoundOptionTokens(cmd *usage.Command, info *usage.Info) []string {
 	return options
 }
 
-// genOptionsWithArgsList generates list of options that accept an argument
+// genOptionsWithArgsList generates list of options that require an argument
 func genOptionsWithArgsList(info *usage.Info) string {
+	return genOptionsByArgType(info, false)
+}
+
+// genOptionalOptionsWithArgsList generates list of options that accept an
+// optional argument
+func genOptionalOptionsWithArgsList(info *usage.Info) string {
+	return genOptionsByArgType(info, true)
+}
+
+// genOptionsByArgType generates list of options with required or optional
+// argument
+func genOptionsByArgType(info *usage.Info, optional bool) string {
 	var result []string
 
 	for _, opt := range info.Options {
-		if opt.Arg == "" {
+		if opt.Arg == "" || strings.HasPrefix(opt.Arg, "?") != optional {
 			continue
 		}
 

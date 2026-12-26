@@ -27,7 +27,7 @@ const _RESULT_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts show_files file_glob end_opts cmd i opt prefix
+  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -36,6 +36,7 @@ _test() {
   cmds='print clean'
   opts='--option-aaa -a --option-bbb -b --option-ccc'
   arg_opts='--option-bbb -b'
+  opt_arg_opts=''
   show_files="true"
   file_glob='[sr]pm'
 
@@ -69,7 +70,7 @@ _test() {
   if [[ -z "$end_opts" ]] ; then
     if [[ $cur == -* && $cur == *=* ]] ; then
       opt="${cur%%=*}"
-      if [[ " $arg_opts " == *" $opt "* ]] ; then
+      if [[ " $arg_opts $opt_arg_opts " == *" $opt "* ]] ; then
         prefix="${opt}="
         _test_filedir "${cur#*=}" "$file_glob"
         for ((i=0; i<${#COMPREPLY[@]}; i++)); do
@@ -151,7 +152,7 @@ const _RESULT_NO_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts show_files file_glob end_opts cmd i opt prefix
+  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -160,6 +161,7 @@ _test() {
   cmds='print clean'
   opts='--option-aaa -a --option-bbb -b --option-ccc'
   arg_opts='--option-bbb -b'
+  opt_arg_opts=''
   show_files=""
   file_glob=''
 
@@ -193,7 +195,7 @@ _test() {
   if [[ -z "$end_opts" ]] ; then
     if [[ $cur == -* && $cur == *=* ]] ; then
       opt="${cur%%=*}"
-      if [[ " $arg_opts " == *" $opt "* ]] ; then
+      if [[ " $arg_opts $opt_arg_opts " == *" $opt "* ]] ; then
         prefix="${opt}="
         _test_filedir "${cur#*=}" "$file_glob"
         for ((i=0; i<${#COMPREPLY[@]}; i++)); do
@@ -300,9 +302,11 @@ func (s *BashSuite) TestAuxi(c *C) {
 	c.Assert(genOptionsWithArgsList(info), Equals, "")
 
 	info.AddOption("d:dir", "Directory", "path")
+	info.AddOption("m:mode", "Mode", "?mode")
 
 	c.Assert(hasOptionsWithArgs(info), Equals, true)
 	c.Assert(genOptionsWithArgsList(info), Equals, "--dir -d")
+	c.Assert(genOptionalOptionsWithArgsList(info), Equals, "--mode -m")
 	c.Assert(getOptionTokens(&usage.Option{Long: "dir", Short: "d"}), DeepEquals, []string{"--dir", "-d"})
 	c.Assert(getOptionTokens(&usage.Option{Long: "dir"}), DeepEquals, []string{"--dir"})
 }
@@ -405,6 +409,24 @@ func (s *BashSuite) TestRuntimeEndOfOptions(c *C) {
 		[]string{"a.txt", "sub"})
 }
 
+func (s *BashSuite) TestRuntimeOptionalOptionArgs(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("clean", "Clean command")
+	info.AddOption("m:mode", "Mode", "?mode")
+	info.AddOption("g:global", "Global option")
+	info.BoundOptions("clean", "m:mode")
+
+	c.Assert(getCompletion(c, info, []string{"test", "--mode", ""}, "txt"), DeepEquals,
+		[]string{"clean"})
+	c.Assert(getCompletion(c, info, []string{"test", "--mode", "clean", "-"}), DeepEquals,
+		[]string{"--mode", "-m"})
+	c.Assert(getCompletion(c, info, []string{"test", "--mode=a"}, "txt"), DeepEquals,
+		[]string{"--mode=a.txt"})
+	c.Assert(getCompletion(c, info, []string{"test", "-m=a"}, "txt"), DeepEquals,
+		[]string{"-m=a.txt"})
+}
+
 // getCompletion sources generated completion in Bash and returns COMPREPLY for
 // the given command words
 func getCompletion(c *C, info *usage.Info, words []string, fileExt ...string) []string {
@@ -466,7 +488,7 @@ func genTestUsageInfo(withFiles bool) *usage.Info {
 	info.AddCommand("clean", "Clean command")
 
 	info.AddOption("a:option-aaa", "Test option A")
-	info.AddOption("b:option-bbb", "Test option B", "?bbb")
+	info.AddOption("b:option-bbb", "Test option B", "bbb")
 	info.AddOption("option-ccc", "Test option C")
 
 	info.AddOption("d:option-ddd", "Test option D")
