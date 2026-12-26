@@ -568,6 +568,19 @@ func (s *ZSHSuite) TestConflicts(c *C) {
 		{long: "item2", short: "y"},
 		{long: "item10", short: "x"},
 	})
+
+	conflicts = getConflictMap(options.Map{
+		"a:alpha": {Alias: "x:extra", Conflicts: "a:alpha b:beta"},
+		"b:beta":  {},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "beta", short: "b"},
+	})
+	c.Assert(conflicts["beta"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
 }
 
 func (s *ZSHSuite) TestEscaping(c *C) {

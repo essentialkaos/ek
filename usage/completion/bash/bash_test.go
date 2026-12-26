@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/essentialkaos/ek/v14/options"
 	"github.com/essentialkaos/ek/v14/usage"
 
 	. "github.com/essentialkaos/check"
@@ -27,7 +28,7 @@ const _RESULT_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix
+  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix used_opts opt_word
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -42,6 +43,7 @@ _test() {
 
   cmd=""
   end_opts=""
+  used_opts=""
   for ((i=1; i<COMP_CWORD; i++)); do
     if [[ "${COMP_WORDS[i]}" == "--" && -z "$end_opts" ]] ; then
       end_opts="true"
@@ -49,7 +51,10 @@ _test() {
     fi
 
     if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
-      if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
+      opt_word="${COMP_WORDS[i]%%=*}"
+      used_opts+=" $opt_word "
+
+      if [[ "${COMP_WORDS[i]}" != *=* && " $arg_opts " == *" $opt_word "* ]] ; then
         i=$((i+1))
       fi
       continue
@@ -172,7 +177,7 @@ const _RESULT_NO_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix
+  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix used_opts opt_word
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -187,6 +192,7 @@ _test() {
 
   cmd=""
   end_opts=""
+  used_opts=""
   for ((i=1; i<COMP_CWORD; i++)); do
     if [[ "${COMP_WORDS[i]}" == "--" && -z "$end_opts" ]] ; then
       end_opts="true"
@@ -194,7 +200,10 @@ _test() {
     fi
 
     if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
-      if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
+      opt_word="${COMP_WORDS[i]%%=*}"
+      used_opts+=" $opt_word "
+
+      if [[ "${COMP_WORDS[i]}" != *=* && " $arg_opts " == *" $opt_word "* ]] ; then
         i=$((i+1))
       fi
       continue
@@ -340,9 +349,9 @@ func (s *BashSuite) TestAuxi(c *C) {
 	info := usage.NewInfo("")
 
 	c.Assert(isCommandHandlersRequired(info), Equals, false)
-	c.Assert(genCommandsHandlers(info), Equals, "")
+	c.Assert(genCommandsHandlers(info, nil), Equals, "")
 	c.Assert(hasOptionsWithArgs(info), Equals, false)
-	c.Assert(genOptionsWithArgsList(info), Equals, "")
+	c.Assert(genOptionsWithArgsList(info, nil), Equals, "")
 	c.Assert(buildFileExt(nil), Equals, "")
 	c.Assert(buildFileExt([]string{""}), Equals, "")
 	c.Assert(buildFileExt([]string{"txt"}), Equals, "txt")
@@ -352,10 +361,10 @@ func (s *BashSuite) TestAuxi(c *C) {
 	info.AddOption("m:mode", "Mode", "?mode")
 
 	c.Assert(hasOptionsWithArgs(info), Equals, true)
-	c.Assert(genOptionsWithArgsList(info), Equals, "--dir -d")
-	c.Assert(genOptionalOptionsWithArgsList(info), Equals, "--mode -m")
-	c.Assert(getOptionTokens(&usage.Option{Long: "dir", Short: "d"}), DeepEquals, []string{"--dir", "-d"})
-	c.Assert(getOptionTokens(&usage.Option{Long: "dir"}), DeepEquals, []string{"--dir"})
+	c.Assert(genOptionsWithArgsList(info, nil), Equals, "--dir -d")
+	c.Assert(genOptionalOptionsWithArgsList(info, nil), Equals, "--mode -m")
+	c.Assert(getOptionTokens(&usage.Option{Long: "dir", Short: "d"}, nil), DeepEquals, []string{"--dir", "-d"})
+	c.Assert(getOptionTokens(&usage.Option{Long: "dir"}, nil), DeepEquals, []string{"--dir"})
 }
 
 func (s *BashSuite) TestCommandHandlers(c *C) {
@@ -366,13 +375,13 @@ func (s *BashSuite) TestCommandHandlers(c *C) {
 	info.BoundOptions("clean", "unknown")
 
 	c.Assert(isCommandHandlersRequired(info), Equals, false)
-	c.Assert(genCommandsHandlers(info), Equals, "")
+	c.Assert(genCommandsHandlers(info, nil), Equals, "")
 
 	info.AddOption("d:dir", "Directory", "path")
 	info.BoundOptions("run", "d:dir", "d:dir", "unknown")
 
 	c.Assert(isCommandHandlersRequired(info), Equals, true)
-	c.Assert(genCommandsHandlers(info), Equals,
+	c.Assert(genCommandsHandlers(info, nil), Equals,
 		"  case $cmd in\n    'run')\n      opts='--dir -d'\n      ;;\n\n  esac")
 }
 
@@ -478,9 +487,109 @@ func (s *BashSuite) TestRuntimeOptionalOptionArgs(c *C) {
 		[]string{"-m=a.txt"})
 }
 
+func (s *BashSuite) TestOptionsMap(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("a:alpha", "Alpha")
+	info.AddOption("b:beta", "Beta")
+	info.AddOption("g:gamma", "Gamma")
+	info.AddOption("d:dir", "Directory", "path")
+
+	opts := options.Map{
+		"a:alpha": {Type: options.BOOL, Alias: "x:extra", Conflicts: "b:beta"},
+		"b:beta":  {Type: options.BOOL},
+		"g:gamma": {Type: options.BOOL},
+		"d:dir":   {Type: options.STRING, Alias: "dest"},
+	}
+
+	completion := GenerateWithOptions(info, opts, "test", "txt")
+
+	c.Assert(strings.Contains(completion, `opts='--alpha -a --extra -x --beta -b --gamma -g --dir -d --dest'`),
+		Equals, true)
+	c.Assert(strings.Contains(completion, `arg_opts='--dir -d --dest'`), Equals, true)
+	c.Assert(strings.Contains(completion,
+		`_test_filter_conflicts "$opts" "$used_opts" '--alpha -a --extra -x' '--beta -b'`),
+		Equals, true)
+	c.Assert(strings.Contains(completion,
+		`_test_filter_conflicts "$opts" "$used_opts" '--beta -b' '--alpha -a --extra -x'`),
+		Equals, true)
+
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "-"}), DeepEquals,
+		[]string{"--alpha", "--beta", "--dest", "--dir", "--extra", "--gamma", "-a", "-b", "-d", "-g", "-x"})
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--alpha", "-"}), DeepEquals,
+		[]string{"--alpha", "--dest", "--dir", "--extra", "--gamma", "-a", "-d", "-g", "-x"})
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "-x", "-"}), DeepEquals,
+		[]string{"--alpha", "--dest", "--dir", "--extra", "--gamma", "-a", "-d", "-g", "-x"})
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--beta", "-"}), DeepEquals,
+		[]string{"--beta", "--dest", "--dir", "--gamma", "-b", "-d", "-g"})
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--dest", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub"})
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--dest=a"}, "txt"), DeepEquals,
+		[]string{"--dest=a.txt"})
+}
+
+func (s *BashSuite) TestOptionsMapEdges(c *C) {
+	c.Assert(getOptionTokens(&usage.Option{Long: "foo"},
+		options.Map{"foo": {Alias: "bar bar"}}), DeepEquals,
+		[]string{"--foo", "--bar"})
+	c.Assert(getOptionTokens(&usage.Option{Long: "foo", Short: "f"},
+		options.Map{"f:foo": {Alias: "f:foo f:foo"}}), DeepEquals,
+		[]string{"--foo", "-f"})
+	c.Assert(parseOptionList([]string{"x"}), DeepEquals, []string{"x"})
+	c.Assert(optionRefTokens([]optionRef{
+		{long: "a"},
+		{long: "a", short: "a"},
+		{long: "a", short: "a"},
+	}), DeepEquals, []string{"--a", "-a"})
+
+	_, conflicts := getConflictData(options.Map{
+		"":        {Conflicts: "missing"},
+		"a:alpha": {Conflicts: []string{"a:alpha", "b:beta", "b:beta", "missing", ""}, Alias: "x:extra x:extra"},
+		"b:beta":  nil,
+		"c:gamma": {Conflicts: "a:alpha"},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "beta", short: "b"},
+		{long: "gamma", short: "c"},
+		{long: "missing"},
+	})
+	c.Assert(conflicts["beta"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
+	c.Assert(conflicts["missing"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
+	c.Assert(conflicts["gamma"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
+
+	c.Assert(genConflictsHandler(nil, nil, "test"), Equals, "")
+	c.Assert(genConflictsFunc(nil, "test"), Equals, "")
+	c.Assert(genConflictsHandler(
+		map[string][]optionRef{},
+		map[string][]optionRef{"a": {{long: "b"}}},
+		"test",
+	), Equals, "")
+	c.Assert(genConflictsHandler(
+		map[string][]optionRef{"a": {{long: "a"}}},
+		map[string][]optionRef{"a": {}},
+		"test",
+	), Equals, "")
+}
+
 // getCompletion sources generated completion in Bash and returns COMPREPLY for
 // the given command words
 func getCompletion(c *C, info *usage.Info, words []string, fileExt ...string) []string {
+	return getCompletionWithOptions(c, info, nil, words, fileExt...)
+}
+
+// getCompletionWithOptions sources generated completion in Bash and returns
+// COMPREPLY for the given command words
+func getCompletionWithOptions(c *C, info *usage.Info, opts options.Map, words []string, fileExt ...string) []string {
 	if runtime.GOOS == "windows" {
 		c.Skip("Bash runtime tests are not supported on Windows")
 	}
@@ -492,7 +601,7 @@ func getCompletion(c *C, info *usage.Info, words []string, fileExt ...string) []
 
 	dir := c.MkDir()
 	scriptPath := filepath.Join(dir, "completion.sh")
-	script := Generate(info, "test", fileExt...)
+	script := GenerateWithOptions(info, opts, "test", fileExt...)
 
 	c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
 	c.Assert(os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0644), IsNil)

@@ -11,8 +11,11 @@ package bash
 import (
 	"bytes"
 	"fmt"
+	"sort"
 	"strings"
 
+	"github.com/essentialkaos/ek/v14/options"
+	"github.com/essentialkaos/ek/v14/sortutil"
 	"github.com/essentialkaos/ek/v14/usage"
 )
 
@@ -23,7 +26,7 @@ const _BASH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
 _{{COMPNAME_SAFE}}() {
-  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix
+  local cur prev cmds opts arg_opts opt_arg_opts show_files file_glob end_opts cmd i opt prefix used_opts opt_word
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -38,6 +41,7 @@ _{{COMPNAME_SAFE}}() {
 
   cmd=""
   end_opts=""
+  used_opts=""
   for ((i=1; i<COMP_CWORD; i++)); do
     if [[ "${COMP_WORDS[i]}" == "--" && -z "$end_opts" ]] ; then
       end_opts="true"
@@ -45,7 +49,10 @@ _{{COMPNAME_SAFE}}() {
     fi
 
     if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
-      if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
+      opt_word="${COMP_WORDS[i]%%=*}"
+      used_opts+=" $opt_word "
+
+      if [[ "${COMP_WORDS[i]}" != *=* && " $arg_opts " == *" $opt_word "* ]] ; then
         i=$((i+1))
       fi
       continue
@@ -57,7 +64,7 @@ _{{COMPNAME_SAFE}}() {
   done
 
 {{COMMANDS_HANDLERS}}
-
+{{CONFLICTS_HANDLER}}
   if [[ -z "$end_opts" ]] ; then
     if [[ $cur == -* && $cur == *=* ]] ; then
       opt="${cur%%=*}"
@@ -115,7 +122,7 @@ _{{COMPNAME_SAFE}}_filter() {
     _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
   fi
 }
-
+{{CONFLICTS_FUNC}}
 _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"
@@ -163,6 +170,11 @@ complete -F _{{COMPNAME_SAFE}} {{COMPNAME_QUOTED}} {{COMP_OPTS}}
 
 // Generate generates Bash completion code
 func Generate(info *usage.Info, name string, fileExt ...string) string {
+	return GenerateWithOptions(info, nil, name, fileExt...)
+}
+
+// GenerateWithOptions generates Bash completion code using options map metadata
+func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileExt ...string) string {
 	var showFiles, compOpts string
 	fileGlob := "''"
 
@@ -178,15 +190,20 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 		}
 	}
 
+	safeName := sanitizeIdentifier(name)
+	defs, conflicts := getConflictData(opts)
+
 	return strings.NewReplacer(
-		"{{COMPNAME_SAFE}}", sanitizeIdentifier(name),
+		"{{COMPNAME_SAFE}}", safeName,
 		"{{COMPNAME_QUOTED}}", quoteShellString(name),
 		"{{COMPNAME}}", sanitizeComment(name),
 		"{{COMMANDS}}", quoteShellString(genCommandsList(info)),
-		"{{GLOBAL_OPTIONS}}", quoteShellString(genGlobalOptionsList(info)),
-		"{{OPTION_ARGS}}", quoteShellString(genOptionsWithArgsList(info)),
-		"{{OPT_ARG_OPTIONS}}", quoteShellString(genOptionalOptionsWithArgsList(info)),
-		"{{COMMANDS_HANDLERS}}", genCommandsHandlers(info),
+		"{{GLOBAL_OPTIONS}}", quoteShellString(genGlobalOptionsList(info, opts)),
+		"{{OPTION_ARGS}}", quoteShellString(genOptionsWithArgsList(info, opts)),
+		"{{OPT_ARG_OPTIONS}}", quoteShellString(genOptionalOptionsWithArgsList(info, opts)),
+		"{{COMMANDS_HANDLERS}}", genCommandsHandlers(info, opts),
+		"{{CONFLICTS_HANDLER}}", genConflictsHandler(defs, conflicts, safeName),
+		"{{CONFLICTS_FUNC}}", genConflictsFunc(conflicts, safeName),
 		"{{SHOW_FILES}}", showFiles,
 		"{{FILE_GLOB}}", fileGlob,
 		"{{COMP_OPTS}}", compOpts,
@@ -218,7 +235,7 @@ func buildFileExt(fileExt []string) string {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // genGlobalOptionsList generates list with global options
-func genGlobalOptionsList(info *usage.Info) string {
+func genGlobalOptionsList(info *usage.Info, opts options.Map) string {
 	var result []string
 
 	nonGlobalOptions := make(map[string]bool)
@@ -234,19 +251,19 @@ func genGlobalOptionsList(info *usage.Info) string {
 			continue
 		}
 
-		result = append(result, getOptionTokens(opt)...)
+		result = append(result, getOptionTokens(opt, opts)...)
 	}
 
 	return strings.Join(result, " ")
 }
 
 // genCommandsHandlers generates command handler
-func genCommandsHandlers(info *usage.Info) string {
+func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 	var buf bytes.Buffer
 	var hasHandlers bool
 
 	for _, cmd := range info.Commands {
-		options := getBoundOptionTokens(cmd, info)
+		options := getBoundOptionTokens(cmd, info, opts)
 
 		if len(options) == 0 {
 			continue
@@ -294,7 +311,7 @@ func genCommandsList(info *usage.Info) string {
 // isCommandHandlersRequired returns true if commands have bound options
 func isCommandHandlersRequired(info *usage.Info) bool {
 	for _, cmd := range info.Commands {
-		if len(getBoundOptionTokens(cmd, info)) != 0 {
+		if len(getBoundOptionTokens(cmd, info, nil)) != 0 {
 			return true
 		}
 	}
@@ -304,7 +321,7 @@ func isCommandHandlersRequired(info *usage.Info) bool {
 
 // getBoundOptionTokens returns all supported forms of options bound to the
 // given command
-func getBoundOptionTokens(cmd *usage.Command, info *usage.Info) []string {
+func getBoundOptionTokens(cmd *usage.Command, info *usage.Info, opts options.Map) []string {
 	var options []string
 	seen := make(map[string]bool)
 
@@ -316,26 +333,26 @@ func getBoundOptionTokens(cmd *usage.Command, info *usage.Info) []string {
 		}
 
 		seen[opt.Long] = true
-		options = append(options, getOptionTokens(opt)...)
+		options = append(options, getOptionTokens(opt, opts)...)
 	}
 
 	return options
 }
 
 // genOptionsWithArgsList generates list of options that require an argument
-func genOptionsWithArgsList(info *usage.Info) string {
-	return genOptionsByArgType(info, false)
+func genOptionsWithArgsList(info *usage.Info, opts options.Map) string {
+	return genOptionsByArgType(info, opts, false)
 }
 
 // genOptionalOptionsWithArgsList generates list of options that accept an
 // optional argument
-func genOptionalOptionsWithArgsList(info *usage.Info) string {
-	return genOptionsByArgType(info, true)
+func genOptionalOptionsWithArgsList(info *usage.Info, opts options.Map) string {
+	return genOptionsByArgType(info, opts, true)
 }
 
 // genOptionsByArgType generates list of options with required or optional
 // argument
-func genOptionsByArgType(info *usage.Info, optional bool) string {
+func genOptionsByArgType(info *usage.Info, opts options.Map, optional bool) string {
 	var result []string
 
 	for _, opt := range info.Options {
@@ -343,18 +360,49 @@ func genOptionsByArgType(info *usage.Info, optional bool) string {
 			continue
 		}
 
-		result = append(result, getOptionTokens(opt)...)
+		result = append(result, getOptionTokens(opt, opts)...)
 	}
 
 	return strings.Join(result, " ")
 }
 
 // getOptionTokens returns all supported forms of the given option
-func getOptionTokens(opt *usage.Option) []string {
-	tokens := []string{"--" + opt.Long}
+func getOptionTokens(opt *usage.Option, opts options.Map) []string {
+	var tokens []string
+
+	seen := make(map[string]bool)
+
+	add := func(token string) {
+		if seen[token] {
+			return
+		}
+
+		seen[token] = true
+		tokens = append(tokens, token)
+	}
+
+	add("--" + opt.Long)
 
 	if opt.Short != "" {
-		tokens = append(tokens, "-"+opt.Short)
+		add("-" + opt.Short)
+	}
+
+	if opts != nil {
+		optV := opts[getOptionFullName(opt)]
+
+		if optV != nil {
+			for _, aliasName := range parseOptionList(optV.Alias) {
+				long, short := options.ParseOptionName(aliasName)
+
+				if long != "" {
+					add("--" + long)
+				}
+
+				if short != "" {
+					add("-" + short)
+				}
+			}
+		}
 	}
 
 	return tokens
@@ -369,6 +417,269 @@ func hasOptionsWithArgs(info *usage.Info) bool {
 	}
 
 	return false
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// optionRef holds short and long forms of option
+type optionRef struct {
+	long  string
+	short string
+}
+
+// getOptionFullName returns combined option name
+func getOptionFullName(opt *usage.Option) string {
+	if opt.Short != "" {
+		return opt.Short + ":" + opt.Long
+	}
+
+	return opt.Long
+}
+
+// parseOptionList parses option list from options map value
+func parseOptionList(list any) []string {
+	switch t := list.(type) {
+	case string:
+		return strings.Split(t, options.MergeSymbol)
+	case []string:
+		return t
+	default:
+		return nil
+	}
+}
+
+// dedupeOptionRefs removes duplicate option references
+func dedupeOptionRefs(refs []optionRef) []optionRef {
+	var result []optionRef
+
+	seen := make(map[string]bool)
+
+	for _, ref := range refs {
+		if seen[ref.long] {
+			continue
+		}
+
+		seen[ref.long] = true
+		result = append(result, ref)
+	}
+
+	return result
+}
+
+// getConflictData returns option definitions and symmetric conflict map
+func getConflictData(opts options.Map) (map[string][]optionRef, map[string][]optionRef) {
+	if len(opts) == 0 {
+		return nil, nil
+	}
+
+	names := make([]string, 0, len(opts))
+
+	for name := range opts {
+		names = append(names, name)
+	}
+
+	sortutil.StringsNatural(names)
+
+	defs := make(map[string][]optionRef)
+	lookup := make(map[string]string)
+
+	for _, name := range names {
+		long, short := options.ParseOptionName(name)
+
+		if long == "" {
+			continue
+		}
+
+		refs := []optionRef{{long: long, short: short}}
+		opt := opts[name]
+
+		if opt != nil {
+			for _, aliasName := range parseOptionList(opt.Alias) {
+				aliasLong, aliasShort := options.ParseOptionName(aliasName)
+
+				if aliasLong != "" {
+					refs = append(refs, optionRef{long: aliasLong, short: aliasShort})
+				}
+			}
+		}
+
+		refs = dedupeOptionRefs(refs)
+		defs[long] = refs
+
+		for _, ref := range refs {
+			lookup[ref.long] = long
+		}
+	}
+
+	result := make(map[string][]optionRef)
+	seen := make(map[string]map[string]bool)
+
+	add := func(fromLong string, refs []optionRef) {
+		if fromLong == "" {
+			return
+		}
+
+		for _, ref := range refs {
+			if ref.long == "" || ref.long == fromLong {
+				continue
+			}
+
+			if seen[fromLong] == nil {
+				seen[fromLong] = make(map[string]bool)
+			}
+
+			if seen[fromLong][ref.long] {
+				continue
+			}
+
+			seen[fromLong][ref.long] = true
+			result[fromLong] = append(result[fromLong], ref)
+		}
+	}
+
+	for _, name := range names {
+		opt := opts[name]
+
+		if opt == nil {
+			continue
+		}
+
+		sourceLong, sourceShort := options.ParseOptionName(name)
+		sourceRefs := defs[sourceLong]
+
+		if len(sourceRefs) == 0 {
+			sourceRefs = []optionRef{{long: sourceLong, short: sourceShort}}
+		}
+
+		for _, conflictName := range parseOptionList(opt.Conflicts) {
+			long, short := options.ParseOptionName(conflictName)
+
+			if long == "" {
+				continue
+			}
+
+			targetLong := lookup[long]
+
+			if targetLong == "" {
+				targetLong = long
+			}
+
+			if targetLong == sourceLong {
+				continue
+			}
+
+			targetRefs := defs[targetLong]
+
+			if len(targetRefs) == 0 {
+				targetRefs = []optionRef{{long: long, short: short}}
+			}
+
+			add(sourceLong, targetRefs)
+			add(targetLong, sourceRefs)
+		}
+	}
+
+	for long := range result {
+		sort.Slice(result[long], func(i, j int) bool {
+			return sortutil.NaturalLess(result[long][i].long, result[long][j].long)
+		})
+	}
+
+	return defs, result
+}
+
+// optionRefTokens returns all tokens for given option references
+func optionRefTokens(refs []optionRef) []string {
+	var tokens []string
+
+	seen := make(map[string]bool)
+
+	add := func(token string) {
+		if seen[token] {
+			return
+		}
+
+		seen[token] = true
+		tokens = append(tokens, token)
+	}
+
+	for _, ref := range refs {
+		if ref.long != "" {
+			add("--" + ref.long)
+		}
+
+		if ref.short != "" {
+			add("-" + ref.short)
+		}
+	}
+
+	return tokens
+}
+
+// genConflictsHandler generates runtime conflict filtering code
+func genConflictsHandler(defs, conflicts map[string][]optionRef, safeName string) string {
+	if len(conflicts) == 0 {
+		return ""
+	}
+
+	names := make([]string, 0, len(conflicts))
+
+	for name := range conflicts {
+		names = append(names, name)
+	}
+
+	sortutil.StringsNatural(names)
+
+	var lines []string
+
+	for _, name := range names {
+		sourceTokens := optionRefTokens(defs[name])
+		targetTokens := optionRefTokens(conflicts[name])
+
+		if len(sourceTokens) == 0 || len(targetTokens) == 0 {
+			continue
+		}
+
+		lines = append(lines, fmt.Sprintf(
+			"  opts=$(_%s_filter_conflicts \"$opts\" \"$used_opts\" %s %s)",
+			safeName,
+			quoteShellString(strings.Join(sourceTokens, " ")),
+			quoteShellString(strings.Join(targetTokens, " ")),
+		))
+	}
+
+	if len(lines) == 0 {
+		return ""
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// genConflictsFunc generates runtime conflict filtering function
+func genConflictsFunc(conflicts map[string][]optionRef, safeName string) string {
+	if len(conflicts) == 0 {
+		return ""
+	}
+
+	result := fmt.Sprintf("\n_%s_filter_conflicts() {\n", safeName)
+	result += "  local opts=\"$1\"\n"
+	result += "  local used=\"$2\"\n"
+	result += "  local source=\"$3\"\n"
+	result += "  local remove=\"$4\"\n"
+	result += "  local token result=\"\"\n\n"
+	result += "  for token in $source ; do\n"
+	result += "    if [[ \" $used \" == *\" $token \"* ]] ; then\n"
+	result += "      for token in $opts ; do\n"
+	result += "        [[ \" $remove \" == *\" $token \"* ]] || result+=\" $token\"\n"
+	result += "      done\n\n"
+	result += "      printf '%s' \"${result# }\"\n"
+	result += "      return 0\n"
+	result += "    fi\n"
+	result += "  done\n\n"
+	result += "  printf '%s' \"$opts\"\n"
+	result += "}\n"
+
+	return result
 }
 
 // quoteShellString returns a single-quoted shell literal

@@ -539,6 +539,10 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 				targetLong = long
 			}
 
+			if targetLong == sourceLong {
+				continue
+			}
+
 			targetRefs := defs[targetLong]
 
 			if len(targetRefs) == 0 {
