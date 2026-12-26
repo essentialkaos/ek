@@ -131,7 +131,7 @@ func finishArgumentSpecs(specs string) string {
 func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob []string, conflicts map[string][]optionRef) string {
 	result := strings.Repeat(" ", prefixSize)
 
-	var isBool, isMergeable bool
+	var isMergeable bool
 	var optV *options.V
 
 	optLong := opt.Long
@@ -141,8 +141,9 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 		optV = opts[getOptionFullName(opt)]
 	}
 
+	isBool := isBoolOption(opt, optV)
+
 	if optV != nil {
-		isBool = optV.Type == options.BOOL
 		isMergeable = optV.Mergeable
 	}
 
@@ -176,13 +177,37 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 	spec := fmt.Sprintf("[%s]", escapeSpecDescription(opt.Desc))
 
 	if !isBool {
-		spec += fmt.Sprintf(":%s:%s", escapeSpecArg(getOptionArgMessage(opt)), escapeSpecArg(genFilesAction(fileGlob)))
+		argSep := ":"
+
+		if isOptionalOptionArg(opt, optV) {
+			argSep = "::"
+		}
+
+		spec += fmt.Sprintf("%s%s:%s", argSep, escapeSpecArg(getOptionArgMessage(opt)), escapeSpecArg(genFilesAction(fileGlob)))
 	}
 
 	result += quoteZshString(spec)
 	result += " \\\n"
 
 	return result
+}
+
+// isBoolOption returns true if option does not accept an argument
+func isBoolOption(opt *usage.Option, optV *options.V) bool {
+	if optV != nil {
+		return optV.Type == options.BOOL
+	}
+
+	return opt.Arg == ""
+}
+
+// isOptionalOptionArg returns true if option argument is optional
+func isOptionalOptionArg(opt *usage.Option, optV *options.V) bool {
+	if optV != nil && optV.Type == options.MIXED {
+		return true
+	}
+
+	return strings.HasPrefix(opt.Arg, "?")
 }
 
 // getOptionArgMessage returns option argument placeholder for completion

@@ -116,7 +116,7 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 
 	info.AddCommand("clean", "Clean command")
 	info.AddCommand("run", "Run command")
-	info.AddOption("d:dir", "Directory")
+	info.AddOption("d:dir", "Directory", "dir")
 
 	info.BoundOptions("clean", "unknown")
 	info.BoundOptions("run", "unknown")
@@ -133,11 +133,44 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 			"    case $words[1] in\n"+
 			"      'clean')\n"+
 			"        _arguments \\\n"+
-			"          '(-d --dir)'{-d=,--dir=}'[Directory]: :_files' && ret=0\n"+
+			"          '(-d --dir)'{-d=,--dir=}'[Directory]:dir:_files' && ret=0\n"+
 			"        ;;\n"+
 			"    esac\n"+
 			"    return ret\n"+
 			"  fi\n")
+}
+
+func (s *ZSHSuite) TestOptionArgs(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("b:bool", "Bool option")
+	info.AddOption("f:file", "File option", "file")
+	info.AddOption("m:mode", "Mode option", "?mode")
+	info.AddOption("M:mixed", "Mixed option")
+	info.AddOption("S:string", "String option", "?value")
+
+	opts := options.Map{
+		"M:mixed":  {Type: options.MIXED},
+		"S:string": {Type: options.STRING},
+	}
+
+	data := Generate(info, opts, "test")
+
+	c.Assert(strings.Contains(data, `'(-b --bool)'{-b,--bool}'[Bool option]'`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-f --file)'{-f=,--file=}'[File option]:file:_files'`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-m --mode)'{-m=,--mode=}'[Mode option]::mode:_files'`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-M --mixed)'{-M=,--mixed=}'[Mixed option]:: :_files'`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-S --string)'{-S=,--string=}'[String option]::value:_files'`), Equals, true)
+
+	c.Assert(isBoolOption(&usage.Option{Long: "bool"}, nil), Equals, true)
+	c.Assert(isBoolOption(&usage.Option{Long: "file", Arg: "file"}, nil), Equals, false)
+	c.Assert(isBoolOption(&usage.Option{Long: "bool"}, &options.V{Type: options.BOOL}), Equals, true)
+	c.Assert(isBoolOption(&usage.Option{Long: "mixed", Arg: "?value"}, &options.V{Type: options.MIXED}), Equals, false)
+
+	c.Assert(isOptionalOptionArg(&usage.Option{Long: "mode", Arg: "?mode"}, nil), Equals, true)
+	c.Assert(isOptionalOptionArg(&usage.Option{Long: "mode", Arg: "mode"}, nil), Equals, false)
+	c.Assert(isOptionalOptionArg(&usage.Option{Long: "mixed"}, &options.V{Type: options.MIXED}), Equals, true)
+	c.Assert(isOptionalOptionArg(&usage.Option{Long: "string"}, &options.V{Type: options.STRING}), Equals, false)
 }
 
 func (s *ZSHSuite) TestConflicts(c *C) {
