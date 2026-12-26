@@ -27,7 +27,7 @@ const _RESULT_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts show_files file_glob cmd i opt prefix
+  local cur prev cmds opts arg_opts show_files file_glob end_opts cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -40,16 +40,23 @@ _test() {
   file_glob='[sr]pm'
 
   cmd=""
+  end_opts=""
   for ((i=1; i<COMP_CWORD; i++)); do
-    if [[ "${COMP_WORDS[i]}" == -* ]] ; then
+    if [[ "${COMP_WORDS[i]}" == "--" && -z "$end_opts" ]] ; then
+      end_opts="true"
+      continue
+    fi
+
+    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
       if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
         i=$((i+1))
       fi
       continue
     fi
 
-    cmd="${COMP_WORDS[i]}"
-    break
+    if [[ -z "$cmd" && "${COMP_WORDS[i]}" != -* ]] ; then
+      cmd="${COMP_WORDS[i]}"
+    fi
   done
 
   case $cmd in
@@ -59,29 +66,31 @@ _test() {
 
   esac
 
-  if [[ $cur == -* && $cur == *=* ]] ; then
-    opt="${cur%%=*}"
-    if [[ " $arg_opts " == *" $opt "* ]] ; then
-      prefix="${opt}="
-      _test_filedir "${cur#*=}" "$file_glob"
-      for ((i=0; i<${#COMPREPLY[@]}; i++)); do
-        COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
-      done
+  if [[ -z "$end_opts" ]] ; then
+    if [[ $cur == -* && $cur == *=* ]] ; then
+      opt="${cur%%=*}"
+      if [[ " $arg_opts " == *" $opt "* ]] ; then
+        prefix="${opt}="
+        _test_filedir "${cur#*=}" "$file_glob"
+        for ((i=0; i<${#COMPREPLY[@]}; i++)); do
+          COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
+        done
+        return 0
+      fi
+    fi
+
+    if [[ " $arg_opts " == *" $prev "* ]] ; then
+      _test_filedir "$cur" "$file_glob"
+      return 0
+    fi
+
+    if [[ $cur == -* ]] ; then
+      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
       return 0
     fi
   fi
 
-  if [[ " $arg_opts " == *" $prev "* ]] ; then
-    _test_filedir "$cur" "$file_glob"
-    return 0
-  fi
-
-  if [[ $cur == -* ]] ; then
-    COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-    return 0
-  fi
-
-  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur"
+  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur" "$end_opts"
 }
 
 _test_filter() {
@@ -91,10 +100,13 @@ _test_filter() {
   local file_glob="$4"
   local cmd="$5"
   local cur="$6"
+  local end_opts="$7"
 
   if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
     if [[ -z "$show_files" ]] ; then
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      if [[ -z "$end_opts" ]] ; then
+        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      fi
     else
       _test_filedir "$cur" "$file_glob"
     fi
@@ -139,7 +151,7 @@ const _RESULT_NO_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts show_files file_glob cmd i opt prefix
+  local cur prev cmds opts arg_opts show_files file_glob end_opts cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -152,16 +164,23 @@ _test() {
   file_glob=''
 
   cmd=""
+  end_opts=""
   for ((i=1; i<COMP_CWORD; i++)); do
-    if [[ "${COMP_WORDS[i]}" == -* ]] ; then
+    if [[ "${COMP_WORDS[i]}" == "--" && -z "$end_opts" ]] ; then
+      end_opts="true"
+      continue
+    fi
+
+    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
       if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
         i=$((i+1))
       fi
       continue
     fi
 
-    cmd="${COMP_WORDS[i]}"
-    break
+    if [[ -z "$cmd" && "${COMP_WORDS[i]}" != -* ]] ; then
+      cmd="${COMP_WORDS[i]}"
+    fi
   done
 
   case $cmd in
@@ -171,29 +190,31 @@ _test() {
 
   esac
 
-  if [[ $cur == -* && $cur == *=* ]] ; then
-    opt="${cur%%=*}"
-    if [[ " $arg_opts " == *" $opt "* ]] ; then
-      prefix="${opt}="
-      _test_filedir "${cur#*=}" "$file_glob"
-      for ((i=0; i<${#COMPREPLY[@]}; i++)); do
-        COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
-      done
+  if [[ -z "$end_opts" ]] ; then
+    if [[ $cur == -* && $cur == *=* ]] ; then
+      opt="${cur%%=*}"
+      if [[ " $arg_opts " == *" $opt "* ]] ; then
+        prefix="${opt}="
+        _test_filedir "${cur#*=}" "$file_glob"
+        for ((i=0; i<${#COMPREPLY[@]}; i++)); do
+          COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
+        done
+        return 0
+      fi
+    fi
+
+    if [[ " $arg_opts " == *" $prev "* ]] ; then
+      _test_filedir "$cur" "$file_glob"
+      return 0
+    fi
+
+    if [[ $cur == -* ]] ; then
+      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
       return 0
     fi
   fi
 
-  if [[ " $arg_opts " == *" $prev "* ]] ; then
-    _test_filedir "$cur" "$file_glob"
-    return 0
-  fi
-
-  if [[ $cur == -* ]] ; then
-    COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-    return 0
-  fi
-
-  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur"
+  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur" "$end_opts"
 }
 
 _test_filter() {
@@ -203,10 +224,13 @@ _test_filter() {
   local file_glob="$4"
   local cmd="$5"
   local cur="$6"
+  local end_opts="$7"
 
   if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
     if [[ -z "$show_files" ]] ; then
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      if [[ -z "$end_opts" ]] ; then
+        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      fi
     else
       _test_filedir "$cur" "$file_glob"
     fi
@@ -369,6 +393,16 @@ func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
 
 	c.Assert(getCompletion(c, info, []string{"test", "clean", "-"}), DeepEquals,
 		[]string{"--global", "-g"})
+}
+
+func (s *BashSuite) TestRuntimeEndOfOptions(c *C) {
+	info := genTestUsageInfo(false)
+
+	c.Assert(getCompletion(c, info, []string{"test", "clean", "--", ""}), HasLen, 0)
+	c.Assert(getCompletion(c, info, []string{"test", "clean", "--", "-"}), HasLen, 0)
+	c.Assert(getCompletion(c, info, []string{"test", "--", "clean", "-"}), HasLen, 0)
+	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "clean", "--", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "sub"})
 }
 
 // getCompletion sources generated completion in Bash and returns COMPREPLY for

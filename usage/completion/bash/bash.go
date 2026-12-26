@@ -23,7 +23,7 @@ const _BASH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
 _{{COMPNAME_SAFE}}() {
-  local cur prev cmds opts arg_opts show_files file_glob cmd i opt prefix
+  local cur prev cmds opts arg_opts show_files file_glob end_opts cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -36,43 +36,52 @@ _{{COMPNAME_SAFE}}() {
   file_glob={{FILE_GLOB}}
 
   cmd=""
+  end_opts=""
   for ((i=1; i<COMP_CWORD; i++)); do
-    if [[ "${COMP_WORDS[i]}" == -* ]] ; then
+    if [[ "${COMP_WORDS[i]}" == "--" && -z "$end_opts" ]] ; then
+      end_opts="true"
+      continue
+    fi
+
+    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
       if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
         i=$((i+1))
       fi
       continue
     fi
 
-    cmd="${COMP_WORDS[i]}"
-    break
+    if [[ -z "$cmd" && "${COMP_WORDS[i]}" != -* ]] ; then
+      cmd="${COMP_WORDS[i]}"
+    fi
   done
 
 {{COMMANDS_HANDLERS}}
 
-  if [[ $cur == -* && $cur == *=* ]] ; then
-    opt="${cur%%=*}"
-    if [[ " $arg_opts " == *" $opt "* ]] ; then
-      prefix="${opt}="
-      _{{COMPNAME_SAFE}}_filedir "${cur#*=}" "$file_glob"
-      for ((i=0; i<${#COMPREPLY[@]}; i++)); do
-        COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
-      done
+  if [[ -z "$end_opts" ]] ; then
+    if [[ $cur == -* && $cur == *=* ]] ; then
+      opt="${cur%%=*}"
+      if [[ " $arg_opts " == *" $opt "* ]] ; then
+        prefix="${opt}="
+        _{{COMPNAME_SAFE}}_filedir "${cur#*=}" "$file_glob"
+        for ((i=0; i<${#COMPREPLY[@]}; i++)); do
+          COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
+        done
+        return 0
+      fi
+    fi
+
+    if [[ " $arg_opts " == *" $prev "* ]] ; then
+      _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
+      return 0
+    fi
+
+    if [[ $cur == -* ]] ; then
+      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
       return 0
     fi
   fi
 
-  if [[ " $arg_opts " == *" $prev "* ]] ; then
-    _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
-    return 0
-  fi
-
-  if [[ $cur == -* ]] ; then
-    COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-    return 0
-  fi
-
-  _{{COMPNAME_SAFE}}_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur"
+  _{{COMPNAME_SAFE}}_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur" "$end_opts"
 }
 
 _{{COMPNAME_SAFE}}_filter() {
@@ -82,10 +91,13 @@ _{{COMPNAME_SAFE}}_filter() {
   local file_glob="$4"
   local cmd="$5"
   local cur="$6"
+  local end_opts="$7"
 
   if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
     if [[ -z "$show_files" ]] ; then
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      if [[ -z "$end_opts" ]] ; then
+        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      fi
     else
       _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
     fi
