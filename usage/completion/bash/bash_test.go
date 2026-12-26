@@ -8,6 +8,11 @@ package bash
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
 	"strings"
 	"testing"
 
@@ -320,6 +325,96 @@ func (s *BashSuite) TestUnsafeValues(c *C) {
 	c.Assert(strings.Contains(completion, `opts='--out$(x) -o'`), Equals, true)
 	c.Assert(strings.Contains(completion, `arg_opts='--out$(x) -o'`), Equals, true)
 	c.Assert(strings.Contains(completion, "file_glob='txt'"), Equals, true)
+}
+
+func (s *BashSuite) TestRuntimeCommands(c *C) {
+	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", ""}), DeepEquals,
+		[]string{"clean", "print"})
+	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "pri"}), DeepEquals,
+		[]string{"print"})
+}
+
+func (s *BashSuite) TestRuntimeOptions(c *C) {
+	info := genTestUsageInfo(false)
+
+	c.Assert(getCompletion(c, info, []string{"test", "clean", "-"}), DeepEquals,
+		[]string{"--option-ddd", "--option-eee", "-d", "-e"})
+	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "clean", "file", "-"}), DeepEquals,
+		[]string{"--option-ddd", "--option-eee", "-d", "-e"})
+	c.Assert(getCompletion(c, info, []string{"test", "clean", "--"}), DeepEquals,
+		[]string{"--option-ddd", "--option-eee"})
+	c.Assert(getCompletion(c, info, []string{"test", "-"}), DeepEquals,
+		[]string{"--option-aaa", "--option-bbb", "--option-ccc", "-a", "-b"})
+	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "--option-bbb", "value", "clean", "-"}), DeepEquals,
+		[]string{"--option-ddd", "--option-eee", "-d", "-e"})
+}
+
+func (s *BashSuite) TestRuntimeFileArgs(c *C) {
+	info := genTestUsageInfo(false)
+
+	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "sub"})
+	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb=a"}, "txt"), DeepEquals,
+		[]string{"--option-bbb=a.txt"})
+	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "print", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "sub"})
+}
+
+func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("clean", "Clean command")
+	info.BoundOptions("clean", "unknown")
+	info.AddOption("g:global", "Global option")
+
+	c.Assert(getCompletion(c, info, []string{"test", "clean", "-"}), DeepEquals,
+		[]string{"--global", "-g"})
+}
+
+// getCompletion sources generated completion in Bash and returns COMPREPLY for
+// the given command words
+func getCompletion(c *C, info *usage.Info, words []string, fileExt ...string) []string {
+	if runtime.GOOS == "windows" {
+		c.Skip("Bash runtime tests are not supported on Windows")
+	}
+
+	bashBin, err := exec.LookPath("bash")
+	if err != nil {
+		c.Skip("Bash is not available: " + err.Error())
+	}
+
+	dir := c.MkDir()
+	scriptPath := filepath.Join(dir, "completion.sh")
+	script := Generate(info, "test", fileExt...)
+
+	c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
+	c.Assert(os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0644), IsNil)
+	c.Assert(os.WriteFile(filepath.Join(dir, "b.go"), nil, 0644), IsNil)
+	c.Assert(os.Mkdir(filepath.Join(dir, "sub"), 0755), IsNil)
+
+	args := []string{
+		"--noprofile", "--norc", "-c",
+		`source "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$((${#COMP_WORDS[@]} - 1)); ` +
+			`_test; for reply in "${COMPREPLY[@]}" ; do printf '%s\n' "$reply" ; done`,
+		"_", scriptPath,
+	}
+	args = append(args, words...)
+
+	cmd := exec.Command(bashBin, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "BASH_ENV=")
+
+	out, err := cmd.CombinedOutput()
+	c.Assert(err, IsNil, Commentf("Bash output:\n%s", out))
+
+	if len(out) == 0 {
+		return nil
+	}
+
+	result := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	sort.Strings(result)
+
+	return result
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
