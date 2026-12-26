@@ -496,6 +496,8 @@ func (s *ZSHSuite) TestConflicts(c *C) {
 
 func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(sanitizeIdentifier("my-App.v1_x"), Equals, "my_App_v1_x")
+	c.Assert(sanitizeCompdefName("my-app"), Equals, "my-app")
+	c.Assert(sanitizeCompdefName("my\napp\t.cmd"), Equals, "my_app_.cmd")
 	c.Assert(quoteZshString("abc"), Equals, "'abc'")
 	c.Assert(quoteZshString("a'b"), Equals, `'a'\''b'`)
 	c.Assert(escapeDoubleQuoted("a$b`c\"d\\e"), Equals, "a\\$b\\`c\\\"d\\\\e")
@@ -519,6 +521,11 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(strings.Contains(data, `'(-f --file)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.(#i)txt"'`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean')`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean:Don'\''t [clean]'`), Equals, true)
+
+	data = Generate(usage.NewInfo(""), nil, "my\napp")
+	c.Assert(strings.Contains(data, "#compdef my_app\n"), Equals, true)
+	c.Assert(strings.Contains(data, "_my_app() {"), Equals, true)
+	c.Assert(strings.Contains(data, "#compdef my\napp"), Equals, false)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

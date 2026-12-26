@@ -55,7 +55,7 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 	result = strings.ReplaceAll(result, "{{GLOBAL_ARGS}}", genGlobalOptionList(info, opts, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMMANDS_HANDLERS}}", genCommandsHandlers(info, opts, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMMANDS_FUNC}}", genCommandsFunc(info))
-	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
+	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeCompdefName(name))
 
 	nameSafe := sanitizeIdentifier(name)
 
@@ -612,6 +612,17 @@ func sanitizeIdentifier(s string) string {
 		default:
 			return '_'
 		}
+	}, s)
+}
+
+// sanitizeCompdefName replaces whitespace and control characters in compdef name
+func sanitizeCompdefName(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r <= ' ' || r == 0x7f {
+			return '_'
+		}
+
+		return r
 	}, s)
 }
 
