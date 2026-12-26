@@ -43,8 +43,13 @@ _{{COMPNAME_SAFE}} "$@"
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Generate generates zsh completion code
-func Generate(info *usage.Info, opts options.Map, name string, fileGlob ...string) string {
+// Generate generates zsh completion code. Optional fileExt arguments define
+// file extensions (or glob patterns for extensions) accepted as positional
+// arguments and option values. If multiple extensions are given, files
+// matching any of them are offered.
+func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string) string {
+	fileGlob := buildFileGlob(fileExt)
+
 	result := _ZSH_TEMPLATE
 
 	result = strings.ReplaceAll(result, "{{GLOBAL_ARGS}}", genGlobalOptionList(info, opts, fileGlob))
@@ -61,8 +66,28 @@ func Generate(info *usage.Info, opts options.Map, name string, fileGlob ...strin
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// buildFileGlob returns file glob pattern for given file extensions
+func buildFileGlob(fileExt []string) string {
+	var parts []string
+
+	for _, ext := range fileExt {
+		if ext != "" {
+			parts = append(parts, ext)
+		}
+	}
+
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return "*." + parts[0]
+	default:
+		return "*.(" + strings.Join(parts, "|") + ")"
+	}
+}
+
 // genFilesSpec generates positional argument specification for showing files
-func genFilesSpec(info *usage.Info, fileGlob []string) string {
+func genFilesSpec(info *usage.Info, fileGlob string) string {
 	if len(info.Args) == 0 {
 		return ""
 	}
@@ -71,16 +96,16 @@ func genFilesSpec(info *usage.Info, fileGlob []string) string {
 }
 
 // genFilesAction generates action for showing files
-func genFilesAction(fileGlob []string) string {
-	if len(fileGlob) != 0 {
-		return `_files -g "` + escapeDoubleQuoted(fileGlob[0]) + `"`
+func genFilesAction(fileGlob string) string {
+	if fileGlob != "" {
+		return `_files -g "` + escapeDoubleQuoted(fileGlob) + `"`
 	}
 
 	return "_files"
 }
 
 // genGlobalOptionList generates list with global options
-func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob []string) string {
+func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob string) string {
 	var result string
 
 	nonGlobalOptions := make(map[string]bool)
@@ -128,7 +153,7 @@ func finishArgumentSpecs(specs string) string {
 }
 
 // genOptionDesc generates description for some option
-func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob []string, conflicts map[string][]optionRef) string {
+func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob string, conflicts map[string][]optionRef) string {
 	result := strings.Repeat(" ", prefixSize)
 
 	var isMergeable bool
@@ -222,7 +247,7 @@ func getOptionArgMessage(opt *usage.Option) string {
 }
 
 // genCommandsHandlers generates handlers for commands
-func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) string {
+func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) string {
 	if !isCommandHandlersRequired(info) {
 		return ""
 	}
@@ -251,7 +276,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) 
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string, filesSpec string, conflicts map[string][]optionRef) string {
+func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob string, filesSpec string, conflicts map[string][]optionRef) string {
 	result := fmt.Sprintf("      %s)\n", quoteZshString(cmd.Name))
 	result += "        _arguments \\\n"
 

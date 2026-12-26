@@ -79,33 +79,41 @@ var _ = Suite(&ZSHSuite{})
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 func (s *ZSHSuite) TestGenerator(c *C) {
-	data := Generate(genTestUsageInfo(), genTestOptionsWithString(), "test", "*.txt")
+	data := Generate(genTestUsageInfo(), genTestOptionsWithString(), "test", "txt")
 	c.Assert(data, Equals, _RESULT)
 
-	data = Generate(genTestUsageInfo(), genTestOptionsWithSlice(), "test", "*.txt")
+	data = Generate(genTestUsageInfo(), genTestOptionsWithSlice(), "test", "txt")
 	c.Assert(data, Equals, _RESULT)
 }
 
 func (s *ZSHSuite) TestAuxi(c *C) {
 	info := usage.NewInfo("")
 
-	c.Assert(genCommandsHandlers(info, nil, nil), Equals, "")
+	c.Assert(genCommandsHandlers(info, nil, ""), Equals, "")
 	c.Assert(genCommandsFunc(info), Equals, "")
 
-	c.Assert(genFilesSpec(info, nil), Equals, "")
-	c.Assert(genFilesSpec(info, []string{"*.txt"}), Equals, "")
+	c.Assert(buildFileGlob(nil), Equals, "")
+	c.Assert(buildFileGlob([]string{""}), Equals, "")
+	c.Assert(buildFileGlob([]string{"txt"}), Equals, "*.txt")
+	c.Assert(buildFileGlob([]string{"txt", "", "md"}), Equals, "*.(txt|md)")
+
+	c.Assert(genFilesSpec(info, ""), Equals, "")
+	c.Assert(genFilesSpec(info, "*.txt"), Equals, "")
 	c.Assert(strings.Contains(Generate(info, nil, "test"), `    '*: :' && ret=0`), Equals, true)
 
 	info = usage.NewInfo("", "files")
 
-	c.Assert(genFilesSpec(info, []string{"*.txt"}), Equals, `'*: :_files -g "*.txt"'`)
-	c.Assert(genFilesSpec(info, nil), Equals, `'*: :_files'`)
+	c.Assert(genFilesSpec(info, "*.txt"), Equals, `'*: :_files -g "*.txt"'`)
+	c.Assert(genFilesSpec(info, ""), Equals, `'*: :_files'`)
 
-	data := Generate(info, nil, "test", "*.txt")
+	data := Generate(info, nil, "test", "txt")
 	c.Assert(strings.Contains(data, `    '*: :_files -g "*.txt"' && ret=0`), Equals, true)
 
+	data = Generate(info, nil, "test", "txt", "md")
+	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(txt|md)"' && ret=0`), Equals, true)
+
 	info.AddCommand("clean", "Clean command")
-	data = Generate(info, nil, "test", "*.txt")
+	data = Generate(info, nil, "test", "txt")
 
 	c.Assert(strings.Contains(data, `    '1: :_test_cmds' \`), Equals, true)
 	c.Assert(strings.Contains(data, `    '*: :_files -g "*.txt"' && ret=0`), Equals, true)
@@ -122,12 +130,12 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 	info.BoundOptions("run", "unknown")
 
 	c.Assert(isCommandHandlersRequired(info), Equals, false)
-	c.Assert(genCommandsHandlers(info, nil, nil), Equals, "")
+	c.Assert(genCommandsHandlers(info, nil, ""), Equals, "")
 
 	info.BoundOptions("clean", "d:dir", "d:dir", "unknown")
 
 	c.Assert(isCommandHandlersRequired(info), Equals, true)
-	c.Assert(genCommandsHandlers(info, nil, nil), Equals,
+	c.Assert(genCommandsHandlers(info, nil, ""), Equals,
 		"\n"+
 			"  if [[ $state == cmd_args ]]; then\n"+
 			"    case $words[1] in\n"+
@@ -231,7 +239,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(escapeSpecDescription(`Path [user's] \test`), Equals, `Path \[user's\] \\test`)
 	c.Assert(escapeSpecArg("a:b"), Equals, `a\:b`)
 	c.Assert(escapeDescribeName(`a:b\c`), Equals, `a\:b\\c`)
-	c.Assert(genFilesAction([]string{`a"$(id)`}), Equals, `_files -g "a\"\$(id)"`)
+	c.Assert(genFilesAction(`a"$(id)`), Equals, `_files -g "a\"\$(id)"`)
 
 	info := usage.NewInfo("", "files")
 
@@ -240,7 +248,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	info.BoundOptions("clean", "f:file")
 
 	opts := options.Map{"f:file": {}}
-	data := Generate(info, opts, "my-app.v1", "*.txt")
+	data := Generate(info, opts, "my-app.v1", "txt")
 
 	c.Assert(strings.Contains(data, `_my_app_v1() {`), Equals, true)
 	c.Assert(strings.Contains(data, `_my_app_v1 "$@"`), Equals, true)
