@@ -28,7 +28,7 @@ _test() {
   local -a context line state state_descr
   local -A opt_args
 
-  _arguments \
+  _arguments -S \
     '(-a --option-aaa)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.txt"' \
     '(-b --option-bbb)'{-b,--option-bbb}'[Test option B]' \
     '(--option-ccc -e --option-eee)'--option-ccc='[Test option C]:file:_files -g "*.txt"' \
@@ -38,13 +38,13 @@ _test() {
   if [[ $state == cmd_args ]]; then
     case $words[1] in
       'clean')
-        _arguments \
+        _arguments -S \
           '(-d --option-ddd -e --option-eee)'{-d,--option-ddd}'[Test option D]' \
           '(-e --option-eee --option-ccc -d --option-ddd)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
           '*: :_files -g "*.txt"' && ret=0
         ;;
       *)
-        _arguments \
+        _arguments -S \
           '*: :_files -g "*.txt"' && ret=0
         ;;
     esac
@@ -140,7 +140,7 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 			"  if [[ $state == cmd_args ]]; then\n"+
 			"    case $words[1] in\n"+
 			"      'clean')\n"+
-			"        _arguments \\\n"+
+			"        _arguments -S \\\n"+
 			"          '(-d --dir)'{-d=,--dir=}'[Directory]:dir:_files' && ret=0\n"+
 			"        ;;\n"+
 			"    esac\n"+

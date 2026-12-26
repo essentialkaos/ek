@@ -31,7 +31,7 @@ _{{COMPNAME_SAFE}}() {
   local -a context line state state_descr
   local -A opt_args
 
-  _arguments \
+  _arguments -S \
 {{GLOBAL_ARGS}}
 {{COMMANDS_HANDLERS}}
   return ret
@@ -278,7 +278,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) st
 // genCommandHandler generates handler for given command
 func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob string, filesSpec string, conflicts map[string][]optionRef) string {
 	result := fmt.Sprintf("      %s)\n", quoteZshString(cmd.Name))
-	result += "        _arguments \\\n"
+	result += "        _arguments -S \\\n"
 
 	var specs string
 
@@ -300,7 +300,7 @@ func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, f
 // bound options
 func genDefaultCommandHandler(filesSpec string) string {
 	result := "      *)\n"
-	result += "        _arguments \\\n"
+	result += "        _arguments -S \\\n"
 	result += "          " + filesSpec + " && ret=0\n"
 	result += "        ;;\n"
 
