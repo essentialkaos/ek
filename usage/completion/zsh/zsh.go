@@ -330,10 +330,6 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) st
 			continue
 		}
 
-		if !hasBoundOptions && filesSpec != "" {
-			continue
-		}
-
 		result += genCommandHandler(cmd, info, opts, fileGlob, conflicts)
 	}
 

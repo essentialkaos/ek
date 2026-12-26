@@ -402,7 +402,7 @@ func (s *ZSHSuite) TestCommandArgs(c *C) {
 
 	data = Generate(info, options.Map{"d:dir": {}}, "test", "txt")
 
-	c.Assert(strings.Contains(data, "      'show')"), Equals, false)
+	c.Assert(strings.Contains(data, "      'show')"), Equals, true)
 	c.Assert(strings.Contains(data, "      *)"), Equals, true)
 
 	info = usage.NewInfo("")
