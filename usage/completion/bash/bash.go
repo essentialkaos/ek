@@ -23,25 +23,50 @@ const _BASH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
 _{{COMPNAME_SAFE}}() {
-  local cur cmds opts show_files cmd i
+  local cur prev cmds opts arg_opts show_files cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="{{COMMANDS}}"
   opts="{{GLOBAL_OPTIONS}}"
+  arg_opts="{{OPTION_ARGS}}"
   show_files="{{SHOW_FILES}}"
   file_glob="{{FILE_GLOB}}"
 
   cmd=""
   for ((i=1; i<COMP_CWORD; i++)); do
-    if [[ "${COMP_WORDS[i]}" != -* ]] ; then
-      cmd="${COMP_WORDS[i]}"
-      break
+    if [[ "${COMP_WORDS[i]}" == -* ]] ; then
+      if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
+        i=$((i+1))
+      fi
+      continue
     fi
+
+    cmd="${COMP_WORDS[i]}"
+    break
   done
 
 {{COMMANDS_HANDLERS}}
+
+  if [[ $cur == -* && $cur == *=* ]] ; then
+    opt="${cur%%=*}"
+    if [[ " $arg_opts " == *" $opt "* ]] ; then
+      prefix="${opt}="
+      cur="${cur#*=}"
+      _filedir "$file_glob"
+      for ((i=0; i<${#COMPREPLY[@]}; i++)); do
+        COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
+      done
+      return 0
+    fi
+  fi
+
+  if [[ " $arg_opts " == *" $prev "* ]] ; then
+    _filedir "$file_glob"
+    return 0
+  fi
 
   if [[ $cur == -* ]] ; then
     COMPREPLY=($(compgen -W "$opts" -- "$cur"))
@@ -93,11 +118,17 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 
 	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsList(info))
 	result = strings.ReplaceAll(result, "{{GLOBAL_OPTIONS}}", genGlobalOptionsList(info))
+	result = strings.ReplaceAll(result, "{{OPTION_ARGS}}", genOptionsWithArgsList(info))
 	result = strings.ReplaceAll(result, "{{COMMANDS_HANDLERS}}", genCommandsHandlers(info))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
 
 	if len(info.Args) != 0 {
 		result = strings.ReplaceAll(result, "{{SHOW_FILES}}", "true")
+	} else {
+		result = strings.ReplaceAll(result, "{{SHOW_FILES}}", "")
+	}
+
+	if len(info.Args) != 0 || hasOptionsWithArgs(info) {
 		result = strings.ReplaceAll(result, "{{COMP_OPTS}}", "-o filenames")
 		if len(fileExt) != 0 {
 			result = strings.ReplaceAll(result, "{{FILE_GLOB}}", fileExt[0])
@@ -105,7 +136,6 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 			result = strings.ReplaceAll(result, "{{FILE_GLOB}}", "")
 		}
 	} else {
-		result = strings.ReplaceAll(result, "{{SHOW_FILES}}", "")
 		result = strings.ReplaceAll(result, "{{COMP_OPTS}}", "")
 		result = strings.ReplaceAll(result, "{{FILE_GLOB}}", "")
 	}
@@ -201,6 +231,36 @@ func genCommandsList(info *usage.Info) string {
 func isCommandHandlersRequired(info *usage.Info) bool {
 	for _, cmd := range info.Commands {
 		if len(cmd.BoundOptions) != 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
+// genOptionsWithArgsList generates list of options that accept an argument
+func genOptionsWithArgsList(info *usage.Info) string {
+	var result []string
+
+	for _, opt := range info.Options {
+		if opt.Arg == "" {
+			continue
+		}
+
+		result = append(result, "--"+opt.Long)
+
+		if opt.Short != "" {
+			result = append(result, "-"+opt.Short)
+		}
+	}
+
+	return strings.Join(result, " ")
+}
+
+// hasOptionsWithArgs returns true if any option accepts an argument
+func hasOptionsWithArgs(info *usage.Info) bool {
+	for _, opt := range info.Options {
+		if opt.Arg != "" {
 			return true
 		}
 	}

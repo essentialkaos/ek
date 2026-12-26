@@ -21,22 +21,29 @@ const _RESULT_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur cmds opts show_files cmd i
+  local cur prev cmds opts arg_opts show_files cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="print clean"
   opts="--option-aaa --option-bbb --option-ccc"
+  arg_opts="--option-bbb -b"
   show_files="true"
   file_glob="[sr]pm"
 
   cmd=""
   for ((i=1; i<COMP_CWORD; i++)); do
-    if [[ "${COMP_WORDS[i]}" != -* ]] ; then
-      cmd="${COMP_WORDS[i]}"
-      break
+    if [[ "${COMP_WORDS[i]}" == -* ]] ; then
+      if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
+        i=$((i+1))
+      fi
+      continue
     fi
+
+    cmd="${COMP_WORDS[i]}"
+    break
   done
 
   case $cmd in
@@ -45,6 +52,24 @@ _test() {
       ;;
 
   esac
+
+  if [[ $cur == -* && $cur == *=* ]] ; then
+    opt="${cur%%=*}"
+    if [[ " $arg_opts " == *" $opt "* ]] ; then
+      prefix="${opt}="
+      cur="${cur#*=}"
+      _filedir "$file_glob"
+      for ((i=0; i<${#COMPREPLY[@]}; i++)); do
+        COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
+      done
+      return 0
+    fi
+  fi
+
+  if [[ " $arg_opts " == *" $prev "* ]] ; then
+    _filedir "$file_glob"
+    return 0
+  fi
 
   if [[ $cur == -* ]] ; then
     COMPREPLY=($(compgen -W "$opts" -- "$cur"))
@@ -92,22 +117,29 @@ const _RESULT_NO_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur cmds opts show_files cmd i
+  local cur prev cmds opts arg_opts show_files cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="print clean"
   opts="--option-aaa --option-bbb --option-ccc"
+  arg_opts="--option-bbb -b"
   show_files=""
   file_glob=""
 
   cmd=""
   for ((i=1; i<COMP_CWORD; i++)); do
-    if [[ "${COMP_WORDS[i]}" != -* ]] ; then
-      cmd="${COMP_WORDS[i]}"
-      break
+    if [[ "${COMP_WORDS[i]}" == -* ]] ; then
+      if [[ " $arg_opts " == *" ${COMP_WORDS[i]} "* ]] ; then
+        i=$((i+1))
+      fi
+      continue
     fi
+
+    cmd="${COMP_WORDS[i]}"
+    break
   done
 
   case $cmd in
@@ -116,6 +148,24 @@ _test() {
       ;;
 
   esac
+
+  if [[ $cur == -* && $cur == *=* ]] ; then
+    opt="${cur%%=*}"
+    if [[ " $arg_opts " == *" $opt "* ]] ; then
+      prefix="${opt}="
+      cur="${cur#*=}"
+      _filedir "$file_glob"
+      for ((i=0; i<${#COMPREPLY[@]}; i++)); do
+        COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
+      done
+      return 0
+    fi
+  fi
+
+  if [[ " $arg_opts " == *" $prev "* ]] ; then
+    _filedir "$file_glob"
+    return 0
+  fi
 
   if [[ $cur == -* ]] ; then
     COMPREPLY=($(compgen -W "$opts" -- "$cur"))
@@ -156,7 +206,7 @@ _test_filter() {
   fi
 }
 
-complete -F _test test 
+complete -F _test test -o filenames
 `
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -184,6 +234,13 @@ func (s *BashSuite) TestAuxi(c *C) {
 
 	c.Assert(isCommandHandlersRequired(info), Equals, false)
 	c.Assert(genCommandsHandlers(info), Equals, "")
+	c.Assert(hasOptionsWithArgs(info), Equals, false)
+	c.Assert(genOptionsWithArgsList(info), Equals, "")
+
+	info.AddOption("d:dir", "Directory", "path")
+
+	c.Assert(hasOptionsWithArgs(info), Equals, true)
+	c.Assert(genOptionsWithArgsList(info), Equals, "--dir -d")
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
