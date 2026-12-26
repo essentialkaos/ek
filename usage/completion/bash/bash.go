@@ -119,7 +119,7 @@ _{{COMPNAME_SAFE}}_filter() {
 _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file nocasematch_set
+  local file nocasematch_set extglob_set
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -127,7 +127,12 @@ _{{COMPNAME_SAFE}}_filedir() {
       nocasematch_set="true"
     fi
 
-    shopt -s nocasematch
+    extglob_set=""
+    if shopt -q extglob ; then
+      extglob_set="true"
+    fi
+
+    shopt -s nocasematch extglob
 
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
@@ -135,6 +140,10 @@ _{{COMPNAME_SAFE}}_filedir() {
 
     if [[ -z "$nocasematch_set" ]] ; then
       shopt -u nocasematch
+    fi
+
+    if [[ -z "$extglob_set" ]] ; then
+      shopt -u extglob
     fi
 
     while IFS= read -r file ; do
@@ -164,8 +173,8 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 	if len(info.Args) != 0 || hasOptionsWithArgs(info) {
 		compOpts = "-o filenames"
 
-		if len(fileExt) != 0 {
-			fileGlob = quoteShellString(fileExt[0])
+		if ext := buildFileExt(fileExt); ext != "" {
+			fileGlob = quoteShellString(ext)
 		}
 	}
 
@@ -182,6 +191,28 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 		"{{FILE_GLOB}}", fileGlob,
 		"{{COMP_OPTS}}", compOpts,
 	).Replace(_BASH_TEMPLATE)
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// buildFileExt returns file extension pattern for given extensions
+func buildFileExt(fileExt []string) string {
+	var parts []string
+
+	for _, ext := range fileExt {
+		if ext != "" {
+			parts = append(parts, ext)
+		}
+	}
+
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return parts[0]
+	default:
+		return "@(" + strings.Join(parts, "|") + ")"
+	}
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

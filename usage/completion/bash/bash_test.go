@@ -128,7 +128,7 @@ _test_filter() {
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file nocasematch_set
+  local file nocasematch_set extglob_set
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -136,7 +136,12 @@ _test_filedir() {
       nocasematch_set="true"
     fi
 
-    shopt -s nocasematch
+    extglob_set=""
+    if shopt -q extglob ; then
+      extglob_set="true"
+    fi
+
+    shopt -s nocasematch extglob
 
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
@@ -144,6 +149,10 @@ _test_filedir() {
 
     if [[ -z "$nocasematch_set" ]] ; then
       shopt -u nocasematch
+    fi
+
+    if [[ -z "$extglob_set" ]] ; then
+      shopt -u extglob
     fi
 
     while IFS= read -r file ; do
@@ -264,7 +273,7 @@ _test_filter() {
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file nocasematch_set
+  local file nocasematch_set extglob_set
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -272,7 +281,12 @@ _test_filedir() {
       nocasematch_set="true"
     fi
 
-    shopt -s nocasematch
+    extglob_set=""
+    if shopt -q extglob ; then
+      extglob_set="true"
+    fi
+
+    shopt -s nocasematch extglob
 
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
@@ -280,6 +294,10 @@ _test_filedir() {
 
     if [[ -z "$nocasematch_set" ]] ; then
       shopt -u nocasematch
+    fi
+
+    if [[ -z "$extglob_set" ]] ; then
+      shopt -u extglob
     fi
 
     while IFS= read -r file ; do
@@ -313,6 +331,9 @@ func (s *BashSuite) TestGenerator(c *C) {
 
 	completion = Generate(genTestUsageInfo(false), "test")
 	c.Assert(completion, Equals, _RESULT_NO_FILES)
+
+	completion = Generate(genTestUsageInfo(true), "test", "txt", "go")
+	c.Assert(strings.Contains(completion, "file_glob='@(txt|go)'"), Equals, true)
 }
 
 func (s *BashSuite) TestAuxi(c *C) {
@@ -322,6 +343,10 @@ func (s *BashSuite) TestAuxi(c *C) {
 	c.Assert(genCommandsHandlers(info), Equals, "")
 	c.Assert(hasOptionsWithArgs(info), Equals, false)
 	c.Assert(genOptionsWithArgsList(info), Equals, "")
+	c.Assert(buildFileExt(nil), Equals, "")
+	c.Assert(buildFileExt([]string{""}), Equals, "")
+	c.Assert(buildFileExt([]string{"txt"}), Equals, "txt")
+	c.Assert(buildFileExt([]string{"txt", "", "go"}), Equals, "@(txt|go)")
 
 	info.AddOption("d:dir", "Directory", "path")
 	info.AddOption("m:mode", "Mode", "?mode")
@@ -410,6 +435,8 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 		[]string{"--option-bbb=a.txt"})
 	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "print", ""}, "txt"), DeepEquals,
 		[]string{"a.txt", "c.TXT", "sub"})
+	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb", ""}, "txt", "go"), DeepEquals,
+		[]string{"a.txt", "b.go", "c.TXT", "sub"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
