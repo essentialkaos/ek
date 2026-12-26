@@ -23,9 +23,11 @@ const _RESULT = `#compdef test
 
 # This completion is automatically generated
 
-typeset -A opt_args
-
 _test() {
+  local ret=1
+  local -a context line state state_descr
+  local -A opt_args
+
   _arguments \
     '(-a --option-aaa=)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.txt"' \
     '(-b --option-bbb)'{-b,--option-bbb}'[Test option B]' \
@@ -33,19 +35,23 @@ _test() {
     '1: :_test_cmds' \
     '*:: :->cmd_args' && ret=0
 
-  case $state in
-    cmd_args)
-      case $words[1] in
-        'clean')
-          _arguments \
-            '(-d --option-ddd)'{-d,--option-ddd}'[Test option D]' \
-            '(-e --option-eee= -d --option-ddd --option-ccc)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
+  if [[ $state == cmd_args ]]; then
+    case $words[1] in
+      'clean')
+        _arguments \
+          '(-d --option-ddd)'{-d,--option-ddd}'[Test option D]' \
+          '(-e --option-eee= -d --option-ddd --option-ccc)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
+          '*: :_files -g "*.txt"' && ret=0
         ;;
-      esac
-    ;;
-  esac
+      *)
+        _arguments \
+          '*: :_files -g "*.txt"' && ret=0
+        ;;
+    esac
+    return ret
+  fi
 
-  _files -g "*.txt"
+  return ret
 }
 
 _test_cmds() {
@@ -86,12 +92,23 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 	c.Assert(genCommandsHandlers(info, nil, nil), Equals, "")
 	c.Assert(genCommandsFunc(info), Equals, "")
 
-	c.Assert(genFilesHandler(info, nil), Equals, "")
+	c.Assert(genFilesSpec(info, nil), Equals, "")
+	c.Assert(genFilesSpec(info, []string{"*.txt"}), Equals, "")
+	c.Assert(strings.Contains(Generate(info, nil, "test"), `    '*: :' && ret=0`), Equals, true)
 
 	info = usage.NewInfo("", "files")
 
-	c.Assert(genFilesHandler(info, []string{"*.txt"}), Equals, "  _files -g \"*.txt\"")
-	c.Assert(genFilesHandler(info, nil), Equals, "  _files")
+	c.Assert(genFilesSpec(info, []string{"*.txt"}), Equals, `'*: :_files -g "*.txt"'`)
+	c.Assert(genFilesSpec(info, nil), Equals, `'*: :_files'`)
+
+	data := Generate(info, nil, "test", "*.txt")
+	c.Assert(strings.Contains(data, `    '*: :_files -g "*.txt"' && ret=0`), Equals, true)
+
+	info.AddCommand("clean", "Clean command")
+	data = Generate(info, nil, "test", "*.txt")
+
+	c.Assert(strings.Contains(data, `    '1: :_test_cmds' \`), Equals, true)
+	c.Assert(strings.Contains(data, `    '*: :_files -g "*.txt"' && ret=0`), Equals, true)
 }
 
 func (s *ZSHSuite) TestCommandHandlers(c *C) {
@@ -111,16 +128,16 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 
 	c.Assert(isCommandHandlersRequired(info), Equals, true)
 	c.Assert(genCommandsHandlers(info, nil, nil), Equals,
-		"  case $state in\n"+
-			"    cmd_args)\n"+
-			"      case $words[1] in\n"+
-			"        'clean')\n"+
-			"          _arguments \\\n"+
-			"            '(-d --dir=)'{-d=,--dir=}'[Directory]: :_files' \\\n"+
+		"\n"+
+			"  if [[ $state == cmd_args ]]; then\n"+
+			"    case $words[1] in\n"+
+			"      'clean')\n"+
+			"        _arguments \\\n"+
+			"          '(-d --dir=)'{-d=,--dir=}'[Directory]: :_files' && ret=0\n"+
 			"        ;;\n"+
-			"      esac\n"+
-			"    ;;\n"+
-			"  esac\n")
+			"    esac\n"+
+			"    return ret\n"+
+			"  fi\n")
 }
 
 func (s *ZSHSuite) TestEscaping(c *C) {

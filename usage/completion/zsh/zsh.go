@@ -24,14 +24,15 @@ const _ZSH_TEMPLATE = `#compdef {{COMPNAME}}
 
 # This completion is automatically generated
 
-typeset -A opt_args
-
 _{{COMPNAME_SAFE}}() {
+  local ret=1
+  local -a context line state state_descr
+  local -A opt_args
+
   _arguments \
 {{GLOBAL_ARGS}}
-
 {{COMMANDS_HANDLERS}}
-{{FILES_HANDLER}}
+  return ret
 }
 
 {{COMMANDS_FUNC}}
@@ -47,7 +48,6 @@ func Generate(info *usage.Info, opts options.Map, name string, fileGlob ...strin
 	result = strings.ReplaceAll(result, "{{GLOBAL_ARGS}}", genGlobalOptionList(info, opts, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMMANDS_HANDLERS}}", genCommandsHandlers(info, opts, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMMANDS_FUNC}}", genCommandsFunc(info))
-	result = strings.ReplaceAll(result, "{{FILES_HANDLER}}", genFilesHandler(info, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
 
 	nameSafe := sanitizeIdentifier(name)
@@ -59,13 +59,13 @@ func Generate(info *usage.Info, opts options.Map, name string, fileGlob ...strin
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// genFilesHandler generates handler for showing files
-func genFilesHandler(info *usage.Info, fileGlob []string) string {
-	if len(info.Args) == 0 && len(fileGlob) == 0 {
+// genFilesSpec generates positional argument specification for showing files
+func genFilesSpec(info *usage.Info, fileGlob []string) string {
+	if len(info.Args) == 0 {
 		return ""
 	}
 
-	return "  " + genFilesAction(fileGlob)
+	return quoteZshString("*: :" + escapeSpecArg(genFilesAction(fileGlob)))
 }
 
 // genFilesAction generates action for showing files
@@ -97,13 +97,30 @@ func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob []string) 
 		result += genOptionDesc(opt, opts, 4, fileGlob)
 	}
 
+	filesSpec := genFilesSpec(info, fileGlob)
+
 	if len(info.Commands) != 0 {
 		result += "    '1: :_{{COMPNAME_SAFE}}_cmds' \\\n"
+
+		if isCommandHandlersRequired(info) {
+			result += "    '*:: :->cmd_args' \\\n"
+		} else if filesSpec != "" {
+			result += "    " + filesSpec + " \\\n"
+		}
+	} else if filesSpec != "" {
+		result += "    " + filesSpec + " \\\n"
 	}
 
-	result += "    '*:: :->cmd_args' && ret=0"
+	if result == "" {
+		result = "    '*: :' \\\n"
+	}
 
-	return result
+	return finishArgumentSpecs(result)
+}
+
+// finishArgumentSpecs finishes _arguments specification list with return code
+func finishArgumentSpecs(specs string) string {
+	return strings.TrimSuffix(specs, " \\\n") + " && ret=0"
 }
 
 // genOptionDesc generates description for some option
@@ -181,32 +198,55 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) 
 		return ""
 	}
 
-	result := "  case $state in\n"
-	result += "    cmd_args)\n"
-	result += "      case $words[1] in\n"
+	filesSpec := genFilesSpec(info, fileGlob)
+
+	result := "\n  if [[ $state == cmd_args ]]; then\n"
+	result += "    case $words[1] in\n"
 
 	for _, cmd := range info.Commands {
 		if len(getBoundOptions(cmd, info)) != 0 {
-			result += genCommandHandler(cmd, info, opts, fileGlob)
+			result += genCommandHandler(cmd, info, opts, fileGlob, filesSpec)
 		}
 	}
 
-	result += "      esac\n"
-	result += "    ;;\n"
-	result += "  esac\n"
+	if filesSpec != "" {
+		result += genDefaultCommandHandler(filesSpec)
+	}
+
+	result += "    esac\n"
+	result += "    return ret\n"
+	result += "  fi\n"
 
 	return result
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string) string {
-	result := fmt.Sprintf("        %s)\n", quoteZshString(cmd.Name))
-	result += "          _arguments \\\n"
+func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string, filesSpec string) string {
+	result := fmt.Sprintf("      %s)\n", quoteZshString(cmd.Name))
+	result += "        _arguments \\\n"
+
+	var specs string
 
 	for _, opt := range getBoundOptions(cmd, info) {
-		result += genOptionDesc(opt, opts, 12, fileGlob)
+		specs += genOptionDesc(opt, opts, 10, fileGlob)
 	}
 
+	if filesSpec != "" {
+		specs += "          " + filesSpec + " \\\n"
+	}
+
+	result += finishArgumentSpecs(specs) + "\n"
+	result += "        ;;\n"
+
+	return result
+}
+
+// genDefaultCommandHandler generates default handler for commands without
+// bound options
+func genDefaultCommandHandler(filesSpec string) string {
+	result := "      *)\n"
+	result += "        _arguments \\\n"
+	result += "          " + filesSpec + " && ret=0\n"
 	result += "        ;;\n"
 
 	return result
