@@ -8,6 +8,7 @@ package zsh
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/essentialkaos/ek/v14/options"
@@ -35,7 +36,7 @@ _test() {
   case $state in
     cmd_args)
       case $words[1] in
-        clean)
+        'clean')
           _arguments \
             '(-d --option-ddd)'{-d,--option-ddd}'[Test option D]' \
             '(-e --option-eee= -d --option-ddd --option-ccc)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
@@ -91,6 +92,33 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 
 	c.Assert(genFilesHandler(info, []string{"*.txt"}), Equals, "  _files -g \"*.txt\"")
 	c.Assert(genFilesHandler(info, nil), Equals, "  _files")
+}
+
+func (s *ZSHSuite) TestEscaping(c *C) {
+	c.Assert(sanitizeIdentifier("my-App.v1_x"), Equals, "my_App_v1_x")
+	c.Assert(quoteZshString("abc"), Equals, "'abc'")
+	c.Assert(quoteZshString("a'b"), Equals, `'a'\''b'`)
+	c.Assert(escapeDoubleQuoted("a$b`c\"d\\e"), Equals, "a\\$b\\`c\\\"d\\\\e")
+	c.Assert(cleanDescription("A {*b}bold{!}\nnext"), Equals, "A bold next")
+	c.Assert(escapeSpecDescription(`Path [user's] \test`), Equals, `Path \[user's\] \\test`)
+	c.Assert(escapeSpecArg("a:b"), Equals, `a\:b`)
+	c.Assert(escapeDescribeName(`a:b\c`), Equals, `a\:b\\c`)
+	c.Assert(genFilesAction([]string{`a"$(id)`}), Equals, `_files -g "a\"\$(id)"`)
+
+	info := usage.NewInfo("", "files")
+
+	info.AddCommand("clean", "Don't [clean]")
+	info.AddOption("f:file", "User's [file]\npath", "path:name")
+	info.BoundOptions("clean", "f:file")
+
+	opts := options.Map{"f:file": {}}
+	data := Generate(info, opts, "my-app.v1", "*.txt")
+
+	c.Assert(strings.Contains(data, `_my_app_v1() {`), Equals, true)
+	c.Assert(strings.Contains(data, `_my_app_v1 "$@"`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-f --file=)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.txt"'`), Equals, true)
+	c.Assert(strings.Contains(data, `'clean')`), Equals, true)
+	c.Assert(strings.Contains(data, `'clean:Don'\''t [clean]'`), Equals, true)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

@@ -26,7 +26,7 @@ const _ZSH_TEMPLATE = `#compdef {{COMPNAME}}
 
 typeset -A opt_args
 
-_{{COMPNAME}}() {
+_{{COMPNAME_SAFE}}() {
   _arguments \
 {{GLOBAL_ARGS}}
 
@@ -35,7 +35,7 @@ _{{COMPNAME}}() {
 }
 
 {{COMMANDS_FUNC}}
-_{{COMPNAME}} "$@"
+_{{COMPNAME_SAFE}} "$@"
 `
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -50,7 +50,7 @@ func Generate(info *usage.Info, opts options.Map, name string, fileGlob ...strin
 	result = strings.ReplaceAll(result, "{{FILES_HANDLER}}", genFilesHandler(info, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
 
-	nameSafe := strings.ReplaceAll(name, "-", "_")
+	nameSafe := sanitizeIdentifier(name)
 
 	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", nameSafe)
 
@@ -71,7 +71,7 @@ func genFilesHandler(info *usage.Info, fileGlob []string) string {
 // genFilesAction generates action for showing files
 func genFilesAction(fileGlob []string) string {
 	if len(fileGlob) != 0 {
-		return "_files -g \"" + fileGlob[0] + "\""
+		return `_files -g "` + escapeDoubleQuoted(fileGlob[0]) + `"`
 	}
 
 	return "_files"
@@ -143,7 +143,7 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 			exclusion += genConflictsExclusion(optV.Conflicts)
 		}
 
-		result += "'(" + exclusion + ")'"
+		result += quoteZshString("(" + exclusion + ")")
 	}
 
 	if opt.Short != "" {
@@ -152,13 +152,13 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 		result += fmt.Sprintf("--%s", optLong)
 	}
 
-	spec := fmt.Sprintf("[%s]", fmtc.Clean(opt.Desc))
+	spec := fmt.Sprintf("[%s]", escapeSpecDescription(opt.Desc))
 
 	if !isBool {
-		spec += fmt.Sprintf(":%s:%s", getOptionArgMessage(opt), genFilesAction(fileGlob))
+		spec += fmt.Sprintf(":%s:%s", escapeSpecArg(getOptionArgMessage(opt)), escapeSpecArg(genFilesAction(fileGlob)))
 	}
 
-	result += fmt.Sprintf("'%s'", spec)
+	result += quoteZshString(spec)
 	result += " \\\n"
 
 	return result
@@ -200,7 +200,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) 
 
 // genCommandHandler generates handler for given command
 func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string) string {
-	result := fmt.Sprintf("        %s)\n", cmd.Name)
+	result := fmt.Sprintf("        %s)\n", quoteZshString(cmd.Name))
 	result += "          _arguments \\\n"
 
 	for _, optName := range cmd.BoundOptions {
@@ -229,7 +229,8 @@ func genCommandsFunc(info *usage.Info) string {
 	result += "  commands=(\n"
 
 	for _, cmd := range info.Commands {
-		result += fmt.Sprintf("    '%s:%s'\n", cmd.Name, fmtc.Clean(cmd.Desc))
+		entry := escapeDescribeName(cmd.Name) + ":" + cleanDescription(cmd.Desc)
+		result += "    " + quoteZshString(entry) + "\n"
 	}
 
 	result += "  )\n"
@@ -284,4 +285,64 @@ func getOptionFullName(opt *usage.Option) string {
 	}
 
 	return opt.Long
+}
+
+// sanitizeIdentifier replaces characters invalid in a shell function name
+func sanitizeIdentifier(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z',
+			r >= '0' && r <= '9', r == '_':
+			return r
+		default:
+			return '_'
+		}
+	}, s)
+}
+
+// quoteZshString returns a single-quoted zsh literal
+func quoteZshString(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// escapeDoubleQuoted escapes special characters for double-quoted zsh strings
+func escapeDoubleQuoted(s string) string {
+	return strings.NewReplacer(
+		`\`, `\\`,
+		`"`, `\"`,
+		`$`, `\$`,
+		"`", "\\`",
+	).Replace(s)
+}
+
+// cleanDescription removes formatting tags and line breaks from description
+func cleanDescription(s string) string {
+	s = fmtc.Clean(s)
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+
+	return s
+}
+
+// escapeSpecDescription escapes description for _arguments specification
+func escapeSpecDescription(s string) string {
+	s = cleanDescription(s)
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `[`, `\[`)
+	s = strings.ReplaceAll(s, `]`, `\]`)
+
+	return s
+}
+
+// escapeSpecArg escapes argument specification text for _arguments
+func escapeSpecArg(s string) string {
+	return strings.ReplaceAll(s, ":", `\:`)
+}
+
+// escapeDescribeName escapes completion name for _describe entries
+func escapeDescribeName(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, ":", `\:`)
+
+	return s
 }
