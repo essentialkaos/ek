@@ -165,7 +165,7 @@ func genGlobalOptionsList(info *usage.Info) string {
 			continue
 		}
 
-		result = append(result, "--"+opt.Long)
+		result = append(result, getOptionTokens(opt)...)
 	}
 
 	return strings.Join(result, " ")
@@ -207,7 +207,7 @@ func genCommandHandler(cmd *usage.Command, info *usage.Info) string {
 			continue
 		}
 
-		options = append(options, "--"+opt.Long)
+		options = append(options, getOptionTokens(opt)...)
 	}
 
 	fmt.Fprintf(&buf, "      opts=\"%s\"\n", strings.Join(options, " "))
@@ -247,14 +247,21 @@ func genOptionsWithArgsList(info *usage.Info) string {
 			continue
 		}
 
-		result = append(result, "--"+opt.Long)
-
-		if opt.Short != "" {
-			result = append(result, "-"+opt.Short)
-		}
+		result = append(result, getOptionTokens(opt)...)
 	}
 
 	return strings.Join(result, " ")
+}
+
+// getOptionTokens returns all supported forms of the given option
+func getOptionTokens(opt *usage.Option) []string {
+	tokens := []string{"--" + opt.Long}
+
+	if opt.Short != "" {
+		tokens = append(tokens, "-"+opt.Short)
+	}
+
+	return tokens
 }
 
 // hasOptionsWithArgs returns true if any option accepts an argument

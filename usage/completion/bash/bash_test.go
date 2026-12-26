@@ -28,7 +28,7 @@ _test() {
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="print clean"
-  opts="--option-aaa --option-bbb --option-ccc"
+  opts="--option-aaa -a --option-bbb -b --option-ccc"
   arg_opts="--option-bbb -b"
   show_files="true"
   file_glob="[sr]pm"
@@ -48,7 +48,7 @@ _test() {
 
   case $cmd in
     clean)
-      opts="--option-ddd --option-eee"
+      opts="--option-ddd -d --option-eee -e"
       ;;
 
   esac
@@ -124,7 +124,7 @@ _test() {
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="print clean"
-  opts="--option-aaa --option-bbb --option-ccc"
+  opts="--option-aaa -a --option-bbb -b --option-ccc"
   arg_opts="--option-bbb -b"
   show_files=""
   file_glob=""
@@ -144,7 +144,7 @@ _test() {
 
   case $cmd in
     clean)
-      opts="--option-ddd --option-eee"
+      opts="--option-ddd -d --option-eee -e"
       ;;
 
   esac
@@ -241,6 +241,8 @@ func (s *BashSuite) TestAuxi(c *C) {
 
 	c.Assert(hasOptionsWithArgs(info), Equals, true)
 	c.Assert(genOptionsWithArgsList(info), Equals, "--dir -d")
+	c.Assert(getOptionTokens(&usage.Option{Long: "dir", Short: "d"}), DeepEquals, []string{"--dir", "-d"})
+	c.Assert(getOptionTokens(&usage.Option{Long: "dir"}), DeepEquals, []string{"--dir"})
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
