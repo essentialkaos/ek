@@ -8,6 +8,7 @@ package bash
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/essentialkaos/ek/v14/usage"
@@ -27,11 +28,11 @@ _test() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  cmds="print clean"
-  opts="--option-aaa -a --option-bbb -b --option-ccc"
-  arg_opts="--option-bbb -b"
+  cmds='print clean'
+  opts='--option-aaa -a --option-bbb -b --option-ccc'
+  arg_opts='--option-bbb -b'
   show_files="true"
-  file_glob="[sr]pm"
+  file_glob='[sr]pm'
 
   cmd=""
   for ((i=1; i<COMP_CWORD; i++)); do
@@ -47,8 +48,8 @@ _test() {
   done
 
   case $cmd in
-    clean)
-      opts="--option-ddd -d --option-eee -e"
+    'clean')
+      opts='--option-ddd -d --option-eee -e'
       ;;
 
   esac
@@ -126,7 +127,7 @@ _test_filedir() {
   fi
 }
 
-complete -F _test test -o filenames
+complete -F _test 'test' -o filenames
 `
 
 const _RESULT_NO_FILES = `# Completion for test
@@ -139,11 +140,11 @@ _test() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  cmds="print clean"
-  opts="--option-aaa -a --option-bbb -b --option-ccc"
-  arg_opts="--option-bbb -b"
+  cmds='print clean'
+  opts='--option-aaa -a --option-bbb -b --option-ccc'
+  arg_opts='--option-bbb -b'
   show_files=""
-  file_glob=""
+  file_glob=''
 
   cmd=""
   for ((i=1; i<COMP_CWORD; i++)); do
@@ -159,8 +160,8 @@ _test() {
   done
 
   case $cmd in
-    clean)
-      opts="--option-ddd -d --option-eee -e"
+    'clean')
+      opts='--option-ddd -d --option-eee -e'
       ;;
 
   esac
@@ -238,7 +239,7 @@ _test_filedir() {
   fi
 }
 
-complete -F _test test -o filenames
+complete -F _test 'test' -o filenames
 `
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -292,7 +293,33 @@ func (s *BashSuite) TestCommandHandlers(c *C) {
 
 	c.Assert(isCommandHandlersRequired(info), Equals, true)
 	c.Assert(genCommandsHandlers(info), Equals,
-		"  case $cmd in\n    run)\n      opts=\"--dir -d\"\n      ;;\n\n  esac")
+		"  case $cmd in\n    'run')\n      opts='--dir -d'\n      ;;\n\n  esac")
+}
+
+func (s *BashSuite) TestShellQuoting(c *C) {
+	c.Assert(quoteShellString("abc"), Equals, "'abc'")
+	c.Assert(quoteShellString(""), Equals, "''")
+	c.Assert(quoteShellString("a'b"), Equals, `'a'\''b'`)
+	c.Assert(quoteShellString("app$(id)"), Equals, "'app$(id)'")
+
+	c.Assert(sanitizeIdentifier("my-app.v1"), Equals, "my_app_v1")
+	c.Assert(sanitizeIdentifier("app$(x)"), Equals, "app__x_")
+	c.Assert(sanitizeComment("app\nrm -rf\r"), Equals, "app rm -rf ")
+}
+
+func (s *BashSuite) TestUnsafeValues(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("run'me", "Run command")
+	info.AddOption("o:out$(x)", "Output", "path")
+
+	completion := Generate(info, "my-app$(id)", "txt")
+
+	c.Assert(strings.Contains(completion, "complete -F _my_app__id_ 'my-app$(id)'"), Equals, true)
+	c.Assert(strings.Contains(completion, `cmds='run'\''me'`), Equals, true)
+	c.Assert(strings.Contains(completion, `opts='--out$(x) -o'`), Equals, true)
+	c.Assert(strings.Contains(completion, `arg_opts='--out$(x) -o'`), Equals, true)
+	c.Assert(strings.Contains(completion, "file_glob='txt'"), Equals, true)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

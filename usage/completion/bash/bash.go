@@ -29,11 +29,11 @@ _{{COMPNAME_SAFE}}() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  cmds="{{COMMANDS}}"
-  opts="{{GLOBAL_OPTIONS}}"
-  arg_opts="{{OPTION_ARGS}}"
+  cmds={{COMMANDS}}
+  opts={{GLOBAL_OPTIONS}}
+  arg_opts={{OPTION_ARGS}}
   show_files="{{SHOW_FILES}}"
-  file_glob="{{FILE_GLOB}}"
+  file_glob={{FILE_GLOB}}
 
   cmd=""
   for ((i=1; i<COMP_CWORD; i++)); do
@@ -123,43 +123,40 @@ _{{COMPNAME_SAFE}}_filedir() {
   fi
 }
 
-complete -F _{{COMPNAME_SAFE}} {{COMPNAME}} {{COMP_OPTS}}
+complete -F _{{COMPNAME_SAFE}} {{COMPNAME_QUOTED}} {{COMP_OPTS}}
 `
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Generate generates Bash completion code
 func Generate(info *usage.Info, name string, fileExt ...string) string {
-	result := _BASH_TEMPLATE
-
-	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsList(info))
-	result = strings.ReplaceAll(result, "{{GLOBAL_OPTIONS}}", genGlobalOptionsList(info))
-	result = strings.ReplaceAll(result, "{{OPTION_ARGS}}", genOptionsWithArgsList(info))
-	result = strings.ReplaceAll(result, "{{COMMANDS_HANDLERS}}", genCommandsHandlers(info))
-	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
+	var showFiles, compOpts string
+	fileGlob := "''"
 
 	if len(info.Args) != 0 {
-		result = strings.ReplaceAll(result, "{{SHOW_FILES}}", "true")
-	} else {
-		result = strings.ReplaceAll(result, "{{SHOW_FILES}}", "")
+		showFiles = "true"
 	}
 
 	if len(info.Args) != 0 || hasOptionsWithArgs(info) {
-		result = strings.ReplaceAll(result, "{{COMP_OPTS}}", "-o filenames")
+		compOpts = "-o filenames"
+
 		if len(fileExt) != 0 {
-			result = strings.ReplaceAll(result, "{{FILE_GLOB}}", fileExt[0])
-		} else {
-			result = strings.ReplaceAll(result, "{{FILE_GLOB}}", "")
+			fileGlob = quoteShellString(fileExt[0])
 		}
-	} else {
-		result = strings.ReplaceAll(result, "{{COMP_OPTS}}", "")
-		result = strings.ReplaceAll(result, "{{FILE_GLOB}}", "")
 	}
 
-	nameSafe := strings.ReplaceAll(name, "-", "_")
-	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", nameSafe)
-
-	return result
+	return strings.NewReplacer(
+		"{{COMPNAME_SAFE}}", sanitizeIdentifier(name),
+		"{{COMPNAME_QUOTED}}", quoteShellString(name),
+		"{{COMPNAME}}", sanitizeComment(name),
+		"{{COMMANDS}}", quoteShellString(genCommandsList(info)),
+		"{{GLOBAL_OPTIONS}}", quoteShellString(genGlobalOptionsList(info)),
+		"{{OPTION_ARGS}}", quoteShellString(genOptionsWithArgsList(info)),
+		"{{COMMANDS_HANDLERS}}", genCommandsHandlers(info),
+		"{{SHOW_FILES}}", showFiles,
+		"{{FILE_GLOB}}", fileGlob,
+		"{{COMP_OPTS}}", compOpts,
+	).Replace(_BASH_TEMPLATE)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -220,8 +217,8 @@ func genCommandsHandlers(info *usage.Info) string {
 func genCommandHandler(cmd *usage.Command, options []string) string {
 	var buf bytes.Buffer
 
-	fmt.Fprintf(&buf, "    %s)\n", cmd.Name)
-	fmt.Fprintf(&buf, "      opts=\"%s\"\n", strings.Join(options, " "))
+	fmt.Fprintf(&buf, "    %s)\n", quoteShellString(cmd.Name))
+	fmt.Fprintf(&buf, "      opts=%s\n", quoteShellString(strings.Join(options, " ")))
 	buf.WriteString("      ;;\n\n")
 
 	return buf.String()
@@ -304,4 +301,33 @@ func hasOptionsWithArgs(info *usage.Info) bool {
 	}
 
 	return false
+}
+
+// quoteShellString returns a single-quoted shell literal
+func quoteShellString(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// sanitizeIdentifier replaces characters invalid in a shell function name
+func sanitizeIdentifier(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z',
+			r >= '0' && r <= '9', r == '_':
+			return r
+		default:
+			return '_'
+		}
+	}, s)
+}
+
+// sanitizeComment replaces line breaks to avoid shell code injection in comments
+func sanitizeComment(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' {
+			return ' '
+		}
+
+		return r
+	}, s)
 }
