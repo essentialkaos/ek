@@ -80,9 +80,9 @@ func buildFileGlob(fileExt []string) string {
 	case 0:
 		return ""
 	case 1:
-		return "*." + parts[0]
+		return "*.(#i)" + parts[0]
 	default:
-		return "*.(" + strings.Join(parts, "|") + ")"
+		return "*.(#i)(" + strings.Join(parts, "|") + ")"
 	}
 }
 
@@ -159,9 +159,6 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 	var isMergeable bool
 	var optV *options.V
 
-	optLong := opt.Long
-	optShort := opt.Short
-
 	if opts != nil {
 		optV = opts[getOptionFullName(opt)]
 	}
@@ -172,15 +169,14 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 		isMergeable = optV.Mergeable
 	}
 
-	if !isBool {
-		optLong += "="
-		optShort += "="
-	}
+	optionNames := getOptionNames(opt, optV)
 
 	var exclusionParts []string
 
 	if !isMergeable {
-		exclusionParts = appendOptionRef(exclusionParts, opt.Short, opt.Long)
+		for _, ref := range optionNames {
+			exclusionParts = appendOptionRef(exclusionParts, ref.short, ref.long)
+		}
 	}
 
 	if conflicts != nil {
@@ -193,10 +189,37 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 		result += quoteZshString("(" + strings.Join(exclusionParts, " ") + ")")
 	}
 
-	if opt.Short != "" {
-		result += fmt.Sprintf("{-%s,--%s}", optShort, optLong)
-	} else {
-		result += fmt.Sprintf("--%s", optLong)
+	var specNames []string
+
+	for _, ref := range optionNames {
+		if ref.short != "" {
+			name := "-" + ref.short
+
+			if !isBool {
+				name += "="
+			}
+
+			specNames = append(specNames, name)
+		}
+
+		if ref.long != "" {
+			name := "--" + ref.long
+
+			if !isBool {
+				name += "="
+			}
+
+			specNames = append(specNames, name)
+		}
+	}
+
+	switch len(specNames) {
+	case 0:
+		// no option names
+	case 1:
+		result += specNames[0]
+	default:
+		result += "{" + strings.Join(specNames, ",") + "}"
 	}
 
 	spec := fmt.Sprintf("[%s]", escapeSpecDescription(opt.Desc))
@@ -335,6 +358,41 @@ type optionRef struct {
 	short string
 }
 
+// getOptionNames returns all short/long names for option including aliases
+func getOptionNames(opt *usage.Option, optV *options.V) []optionRef {
+	refs := []optionRef{{long: opt.Long, short: opt.Short}}
+
+	if optV != nil {
+		for _, aliasName := range parseOptionList(optV.Alias) {
+			long, short := options.ParseOptionName(aliasName)
+
+			if long != "" {
+				refs = append(refs, optionRef{long: long, short: short})
+			}
+		}
+	}
+
+	return dedupeOptionRefs(refs)
+}
+
+// dedupeOptionRefs removes duplicate option references
+func dedupeOptionRefs(refs []optionRef) []optionRef {
+	var result []optionRef
+
+	seen := make(map[string]bool)
+
+	for _, ref := range refs {
+		if seen[ref.long] {
+			continue
+		}
+
+		seen[ref.long] = true
+		result = append(result, ref)
+	}
+
+	return result
+}
+
 // getConflictMap returns symmetric map of conflicting options
 func getConflictMap(opts options.Map) map[string][]optionRef {
 	if len(opts) == 0 {
@@ -349,34 +407,61 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 
 	sortutil.StringsNatural(names)
 
-	known := make(map[string]optionRef)
+	defs := make(map[string][]optionRef)
+	lookup := make(map[string]string)
 
 	for _, name := range names {
 		long, short := options.ParseOptionName(name)
 
-		if long != "" {
-			known[long] = optionRef{long: long, short: short}
+		if long == "" {
+			continue
+		}
+
+		refs := []optionRef{{long: long, short: short}}
+		opt := opts[name]
+
+		if opt != nil {
+			for _, aliasName := range parseOptionList(opt.Alias) {
+				aliasLong, aliasShort := options.ParseOptionName(aliasName)
+
+				if aliasLong != "" {
+					refs = append(refs, optionRef{long: aliasLong, short: aliasShort})
+				}
+			}
+		}
+
+		refs = dedupeOptionRefs(refs)
+		defs[long] = refs
+
+		for _, ref := range refs {
+			lookup[ref.long] = long
 		}
 	}
 
 	result := make(map[string][]optionRef)
 	seen := make(map[string]map[string]bool)
 
-	add := func(fromLong string, ref optionRef) {
-		if fromLong == "" || ref.long == "" || ref.long == fromLong {
+	add := func(fromLong string, refs []optionRef) {
+		if fromLong == "" {
 			return
 		}
 
-		if seen[fromLong] == nil {
-			seen[fromLong] = make(map[string]bool)
-		}
+		for _, ref := range refs {
+			if ref.long == "" || ref.long == fromLong {
+				continue
+			}
 
-		if seen[fromLong][ref.long] {
-			return
-		}
+			if seen[fromLong] == nil {
+				seen[fromLong] = make(map[string]bool)
+			}
 
-		seen[fromLong][ref.long] = true
-		result[fromLong] = append(result[fromLong], ref)
+			if seen[fromLong][ref.long] {
+				continue
+			}
+
+			seen[fromLong][ref.long] = true
+			result[fromLong] = append(result[fromLong], ref)
+		}
 	}
 
 	for _, name := range names {
@@ -387,22 +472,33 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 		}
 
 		sourceLong, sourceShort := options.ParseOptionName(name)
+		sourceRefs := defs[sourceLong]
 
-		for _, conflictName := range parseConflictList(opt.Conflicts) {
+		if len(sourceRefs) == 0 {
+			sourceRefs = []optionRef{{long: sourceLong, short: sourceShort}}
+		}
+
+		for _, conflictName := range parseOptionList(opt.Conflicts) {
 			long, short := options.ParseOptionName(conflictName)
 
 			if long == "" {
 				continue
 			}
 
-			target := known[long]
+			targetLong := lookup[long]
 
-			if target.long == "" {
-				target = optionRef{long: long, short: short}
+			if targetLong == "" {
+				targetLong = long
 			}
 
-			add(sourceLong, target)
-			add(long, optionRef{long: sourceLong, short: sourceShort})
+			targetRefs := defs[targetLong]
+
+			if len(targetRefs) == 0 {
+				targetRefs = []optionRef{{long: long, short: short}}
+			}
+
+			add(sourceLong, targetRefs)
+			add(targetLong, sourceRefs)
 		}
 	}
 
@@ -415,8 +511,8 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 	return result
 }
 
-// parseConflictList parses conflicts list from options map value
-func parseConflictList(opts any) []string {
+// parseOptionList parses option list from options map value
+func parseOptionList(opts any) []string {
 	switch t := opts.(type) {
 	case string:
 		return strings.Split(t, options.MergeSymbol)

@@ -35,9 +35,9 @@ _test() {
   local -A opt_args
 
   _arguments -S \
-    '(-a --option-aaa)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.txt"' \
+    '(-a --option-aaa)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.(#i)txt"' \
     '(-b --option-bbb)'{-b,--option-bbb}'[Test option B]' \
-    '(--option-ccc -e --option-eee)'--option-ccc='[Test option C]:file:_files -g "*.txt"' \
+    '(--option-ccc -e --option-eee)'--option-ccc='[Test option C]:file:_files -g "*.(#i)txt"' \
     '1: :_test_cmds' \
     '*:: :->cmd_args' && ret=0
 
@@ -46,12 +46,12 @@ _test() {
       'clean')
         _arguments -S \
           '(-d --option-ddd -e --option-eee)'{-d,--option-ddd}'[Test option D]' \
-          '(-e --option-eee --option-ccc -d --option-ddd)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
-          '*: :_files -g "*.txt"' && ret=0
+          '(-e --option-eee --option-ccc -d --option-ddd)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.(#i)txt"' \
+          '*: :_files -g "*.(#i)txt"' && ret=0
         ;;
       *)
         _arguments -S \
-          '*: :_files -g "*.txt"' && ret=0
+          '*: :_files -g "*.(#i)txt"' && ret=0
         ;;
     esac
     return ret
@@ -163,29 +163,29 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 
 	c.Assert(buildFileGlob(nil), Equals, "")
 	c.Assert(buildFileGlob([]string{""}), Equals, "")
-	c.Assert(buildFileGlob([]string{"txt"}), Equals, "*.txt")
-	c.Assert(buildFileGlob([]string{"txt", "", "md"}), Equals, "*.(txt|md)")
+	c.Assert(buildFileGlob([]string{"txt"}), Equals, "*.(#i)txt")
+	c.Assert(buildFileGlob([]string{"txt", "", "md"}), Equals, "*.(#i)(txt|md)")
 
 	c.Assert(genFilesSpec(info, ""), Equals, "")
-	c.Assert(genFilesSpec(info, "*.txt"), Equals, "")
+	c.Assert(genFilesSpec(info, "*.(#i)txt"), Equals, "")
 	c.Assert(strings.Contains(Generate(info, nil, "test"), `    '*: :' && ret=0`), Equals, true)
 
 	info = usage.NewInfo("", "files")
 
-	c.Assert(genFilesSpec(info, "*.txt"), Equals, `'*: :_files -g "*.txt"'`)
+	c.Assert(genFilesSpec(info, "*.(#i)txt"), Equals, `'*: :_files -g "*.(#i)txt"'`)
 	c.Assert(genFilesSpec(info, ""), Equals, `'*: :_files'`)
 
 	data := Generate(info, nil, "test", "txt")
-	c.Assert(strings.Contains(data, `    '*: :_files -g "*.txt"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(#i)txt"' && ret=0`), Equals, true)
 
 	data = Generate(info, nil, "test", "txt", "md")
-	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(txt|md)"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(#i)(txt|md)"' && ret=0`), Equals, true)
 
 	info.AddCommand("clean", "Clean command")
 	data = Generate(info, nil, "test", "txt")
 
 	c.Assert(strings.Contains(data, `    '1: :_test_cmds' \`), Equals, true)
-	c.Assert(strings.Contains(data, `    '*: :_files -g "*.txt"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '*: :_files -g "*.(#i)txt"' && ret=0`), Equals, true)
 }
 
 func (s *ZSHSuite) TestCommandHandlers(c *C) {
@@ -232,7 +232,7 @@ func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
 	info.BoundOptions("clean", "g:gamma")
 
 	opts := options.Map{
-		"a:alpha": {Type: options.BOOL},
+		"a:alpha": {Type: options.BOOL, Alias: "x:extra"},
 		"d:dir":   {},
 		"g:gamma": {},
 		"m:mode":  {Type: options.MIXED},
@@ -245,8 +245,14 @@ func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
 	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --al", "txt")
 	c.Assert(strings.Contains(out, "mycmd --alpha"), Equals, true, Commentf("zsh output:\n%s", out))
 
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --ex", "txt")
+	c.Assert(strings.Contains(out, "mycmd --extra"), Equals, true, Commentf("zsh output:\n%s", out))
+
 	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print a", "txt")
 	c.Assert(strings.Contains(out, "mycmd print a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print c", "txt")
+	c.Assert(strings.Contains(out, "mycmd print c.TXT"), Equals, true, Commentf("zsh output:\n%s", out))
 
 	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --dir a", "txt")
 	c.Assert(strings.Contains(out, "mycmd --dir a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
@@ -352,6 +358,32 @@ func (s *ZSHSuite) TestOptionArgs(c *C) {
 	c.Assert(isOptionalOptionArg(&usage.Option{Long: "string"}, &options.V{Type: options.STRING}), Equals, false)
 }
 
+func (s *ZSHSuite) TestAliases(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("h:help", "Show help")
+	info.AddOption("o:output", "Output file", "file")
+	info.AddOption("e:example", "Example option")
+
+	opts := options.Map{
+		"h:help":    {Type: options.BOOL, Alias: "u:usage about u:usage"},
+		"o:output":  {Type: options.STRING, Alias: []string{"dest", ""}},
+		"e:example": {Type: options.BOOL, Conflicts: "usage"},
+	}
+
+	data := Generate(info, opts, "test")
+
+	c.Assert(strings.Contains(data,
+		`'(-h --help -u --usage --about -e --example)'{-h,--help,-u,--usage,--about}'[Show help]'`),
+		Equals, true)
+	c.Assert(strings.Contains(data,
+		`'(-o --output --dest)'{-o=,--output=,--dest=}'[Output file]:file:_files'`),
+		Equals, true)
+	c.Assert(strings.Contains(data,
+		`'(-e --example --about -h --help -u --usage)'{-e,--example}'[Example option]'`),
+		Equals, true)
+}
+
 func (s *ZSHSuite) TestConflicts(c *C) {
 	c.Assert(getConflictMap(nil), HasLen, 0)
 
@@ -423,7 +455,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 
 	c.Assert(strings.Contains(data, `_my_app_v1() {`), Equals, true)
 	c.Assert(strings.Contains(data, `_my_app_v1 "$@"`), Equals, true)
-	c.Assert(strings.Contains(data, `'(-f --file)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.txt"'`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-f --file)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.(#i)txt"'`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean')`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean:Don'\''t [clean]'`), Equals, true)
 }
