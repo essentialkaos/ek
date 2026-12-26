@@ -83,19 +83,15 @@ _{{COMPNAME_SAFE}}_filter() {
   local cmd="$5"
   local cur="$6"
 
-  local cmd1
-
-  for cmd1 in $cmds ; do
-    if [[ "$cmd1" == "$cmd" ]] ; then
-      if [[ -z "$show_files" ]] ; then
-        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-      else
-        _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
-      fi
-
-      return 0
+  if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
+    if [[ -z "$show_files" ]] ; then
+      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+    else
+      _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
     fi
-  done
+
+    return 0
+  fi
 
   if [[ -n "$cmds" && -z "$cmd" ]] ; then
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
