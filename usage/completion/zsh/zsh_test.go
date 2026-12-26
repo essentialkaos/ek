@@ -8,8 +8,14 @@ package zsh
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/essentialkaos/ek/v14/options"
 	"github.com/essentialkaos/ek/v14/usage"
@@ -64,6 +70,69 @@ _test_cmds() {
 }
 
 _test "$@"
+`
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+const _ZSH_DRIVER = `zmodload zsh/zpty || { print -r -- '<<ERR>>zpty'; exit 92 }
+
+cmdname="$1"
+fpathdir="$2"
+dumpfile="$3"
+keys="$4"
+
+zpty -b z 'zsh -f -i'
+zpty -w z "PROMPT='<<P>> '; RPROMPT=''; fpath=($fpathdir \$fpath); autoload -Uz compinit; compinit -u -d $dumpfile; ${cmdname}() { :; }; compdef _${cmdname} ${cmdname}; bindkey -e"$'\n'
+
+wait_prompt() {
+  local deadline=$((SECONDS + 5)) chunk acc=""
+
+  while (( SECONDS < deadline )); do
+    while zpty -r -t z chunk 2>/dev/null; do
+      acc+=$chunk
+    done
+
+    if [[ $acc == *'<<P>>'* ]]; then
+      return 0
+    fi
+
+    sleep 0.02
+  done
+
+  return 1
+}
+
+wait_prompt || { print -r -- '<<ERR>>init'; zpty -d z; exit 1 }
+
+zpty -w -n z "$keys"$'\t'
+
+out=""
+idle=0
+deadline=$((SECONDS + 5))
+
+while (( SECONDS < deadline )); do
+  got=0
+
+  while zpty -r -t z chunk 2>/dev/null; do
+    out+=$chunk
+    got=1
+  done
+
+  if (( got )); then
+    idle=0
+  else
+    idle=$((idle + 1))
+  fi
+
+  if (( idle >= 6 )); then
+    break
+  fi
+
+  sleep 0.05
+done
+
+print -r -- "<<OUT>>${out}<<END>>"
+zpty -d z
 `
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -146,6 +215,108 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 			"    esac\n"+
 			"    return ret\n"+
 			"  fi\n")
+}
+
+func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
+	info := usage.NewInfo("", "file")
+
+	info.AddCommand("print", "Print command")
+	info.AddCommand("clean", "Clean command")
+
+	info.AddOption("a:alpha", "Alpha option")
+	info.AddOption("d:dir", "Directory", "dir")
+	info.AddOption("g:gamma", "Gamma option")
+	info.AddOption("m:mode", "Mode option", "?mode")
+	info.AddOption("q:quote", "Don't fail [now]")
+
+	info.BoundOptions("clean", "g:gamma")
+
+	opts := options.Map{
+		"a:alpha": {Type: options.BOOL},
+		"d:dir":   {},
+		"g:gamma": {},
+		"m:mode":  {Type: options.MIXED},
+		"q:quote": {Type: options.BOOL},
+	}
+
+	out := getRuntimeCompletion(c, info, opts, "mycmd", "mycmd cl", "txt")
+	c.Assert(strings.Contains(out, "mycmd clean"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --al", "txt")
+	c.Assert(strings.Contains(out, "mycmd --alpha"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print a", "txt")
+	c.Assert(strings.Contains(out, "mycmd print a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --dir a", "txt")
+	c.Assert(strings.Contains(out, "mycmd --dir a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd clean --ga", "txt")
+	c.Assert(strings.Contains(out, "mycmd clean --gamma"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --mo", "txt")
+	c.Assert(strings.Contains(out, "mycmd --mode"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --qu", "txt")
+	c.Assert(strings.Contains(out, "mycmd --quote"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd -- --al", "txt")
+	c.Assert(strings.Contains(out, "mycmd --alpha"), Equals, false, Commentf("zsh output:\n%s", out))
+
+	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print b", "txt", "go")
+	c.Assert(strings.Contains(out, "mycmd print b.go"), Equals, true, Commentf("zsh output:\n%s", out))
+}
+
+// getRuntimeCompletion runs zsh completion interactively using zpty and returns
+// captured terminal output for given input keys
+func getRuntimeCompletion(c *C, info *usage.Info, opts options.Map, name, keys string, fileExt ...string) string {
+	if runtime.GOOS == "windows" {
+		c.Skip("zsh runtime tests are not supported on Windows")
+	}
+
+	zshBin, err := exec.LookPath("zsh")
+	if err != nil {
+		c.Skip("zsh is not available: " + err.Error())
+	}
+
+	dir := c.MkDir()
+	fpathDir := filepath.Join(dir, "fpath")
+
+	c.Assert(os.Mkdir(fpathDir, 0755), IsNil)
+
+	script := Generate(info, opts, name, fileExt...)
+	compPath := filepath.Join(fpathDir, "_"+name)
+	c.Assert(os.WriteFile(compPath, []byte(script), 0644), IsNil)
+
+	c.Assert(os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0644), IsNil)
+	c.Assert(os.WriteFile(filepath.Join(dir, "b.go"), nil, 0644), IsNil)
+	c.Assert(os.WriteFile(filepath.Join(dir, "c.TXT"), nil, 0644), IsNil)
+	c.Assert(os.Mkdir(filepath.Join(dir, "sub"), 0755), IsNil)
+
+	driverPath := filepath.Join(dir, "driver.zsh")
+	c.Assert(os.WriteFile(driverPath, []byte(_ZSH_DRIVER), 0644), IsNil)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	args := []string{"-f", driverPath, name, fpathDir, filepath.Join(dir, "compdump"), keys}
+	cmd := exec.CommandContext(ctx, zshBin, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "TERM=xterm")
+
+	out, err := cmd.CombinedOutput()
+	c.Assert(err, IsNil, Commentf("zsh output:\n%s", out))
+	c.Assert(strings.Contains(string(out), "<<ERR>>"), Equals, false, Commentf("zsh output:\n%s", out))
+
+	result := string(out)
+	start := strings.Index(result, "<<OUT>>")
+	end := strings.Index(result, "<<END>>")
+
+	if start >= 0 && end > start {
+		result = result[start+len("<<OUT>>") : end]
+	}
+
+	return result
 }
 
 func (s *ZSHSuite) TestOptionArgs(c *C) {
@@ -260,6 +431,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 func genTestOptionsWithString() options.Map {
+
 	return options.Map{
 		"a:option-aaa": {},
 		"b:option-bbb": {Type: options.BOOL},
