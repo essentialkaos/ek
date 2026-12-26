@@ -88,11 +88,26 @@ func buildFileGlob(fileExt []string) string {
 
 // genFilesSpec generates positional argument specification for showing files
 func genFilesSpec(info *usage.Info, fileGlob string) string {
-	if len(info.Args) == 0 {
+	return genFilesSpecForArgs(info.Args, fileGlob)
+}
+
+// genFilesSpecForArgs generates positional argument specification for given
+// argument placeholders
+func genFilesSpecForArgs(args []string, fileGlob string) string {
+	if len(args) == 0 {
 		return ""
 	}
 
 	return quoteZshString("*: :" + escapeSpecArg(genFilesAction(fileGlob)))
+}
+
+// genCommandFilesSpec generates positional argument specification for command
+func genCommandFilesSpec(cmd *usage.Command, info *usage.Info, fileGlob string) string {
+	if len(cmd.Args) != 0 {
+		return genFilesSpecForArgs(cmd.Args, fileGlob)
+	}
+
+	return genFilesSpec(info, fileGlob)
 }
 
 // genFilesAction generates action for showing files
@@ -282,9 +297,18 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) st
 	result += "    case $words[1] in\n"
 
 	for _, cmd := range info.Commands {
-		if len(getBoundOptions(cmd, info)) != 0 {
-			result += genCommandHandler(cmd, info, opts, fileGlob, filesSpec, conflicts)
+		hasBoundOptions := len(getBoundOptions(cmd, info)) != 0
+		hasArgs := len(cmd.Args) != 0
+
+		if !hasBoundOptions && !hasArgs {
+			continue
 		}
+
+		if !hasBoundOptions && filesSpec != "" {
+			continue
+		}
+
+		result += genCommandHandler(cmd, info, opts, fileGlob, conflicts)
 	}
 
 	if filesSpec != "" {
@@ -299,7 +323,9 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) st
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob string, filesSpec string, conflicts map[string][]optionRef) string {
+func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob string, conflicts map[string][]optionRef) string {
+	filesSpec := genCommandFilesSpec(cmd, info, fileGlob)
+
 	result := fmt.Sprintf("      %s)\n", quoteZshString(cmd.Name))
 	result += "        _arguments -S \\\n"
 

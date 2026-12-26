@@ -358,6 +358,48 @@ func (s *ZSHSuite) TestOptionArgs(c *C) {
 	c.Assert(isOptionalOptionArg(&usage.Option{Long: "string"}, &options.V{Type: options.STRING}), Equals, false)
 }
 
+func (s *ZSHSuite) TestCommandArgs(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("add", "Add item", "file")
+	info.AddCommand("list", "List items", "file")
+	info.AddCommand("status", "Show status")
+
+	info.AddOption("d:dir", "Directory")
+	info.BoundOptions("list", "d:dir")
+
+	opts := options.Map{"d:dir": {}}
+
+	data := Generate(info, opts, "test", "txt")
+
+	c.Assert(strings.Contains(data,
+		"      'add')\n"+
+			"        _arguments -S \\\n"+
+			"          '*: :_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"        ;;\n"),
+		Equals, true)
+	c.Assert(strings.Contains(data,
+		"      'list')\n"+
+			"        _arguments -S \\\n"+
+			"          '(-d --dir)'{-d=,--dir=}'[Directory]: :_files -g \"*.(#i)txt\"' \\\n"+
+			"          '*: :_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"        ;;\n"),
+		Equals, true)
+	c.Assert(strings.Contains(data, "      *)"), Equals, false)
+
+	info = usage.NewInfo("", "file")
+
+	info.AddCommand("show", "Show item", "file")
+	info.AddCommand("list", "List items")
+	info.AddOption("d:dir", "Directory")
+	info.BoundOptions("list", "d:dir")
+
+	data = Generate(info, options.Map{"d:dir": {}}, "test", "txt")
+
+	c.Assert(strings.Contains(data, "      'show')"), Equals, false)
+	c.Assert(strings.Contains(data, "      *)"), Equals, true)
+}
+
 func (s *ZSHSuite) TestAliases(c *C) {
 	info := usage.NewInfo("")
 
