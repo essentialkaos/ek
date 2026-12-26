@@ -94,6 +94,35 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 	c.Assert(genFilesHandler(info, nil), Equals, "  _files")
 }
 
+func (s *ZSHSuite) TestCommandHandlers(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("clean", "Clean command")
+	info.AddCommand("run", "Run command")
+	info.AddOption("d:dir", "Directory")
+
+	info.BoundOptions("clean", "unknown")
+	info.BoundOptions("run", "unknown")
+
+	c.Assert(isCommandHandlersRequired(info), Equals, false)
+	c.Assert(genCommandsHandlers(info, nil, nil), Equals, "")
+
+	info.BoundOptions("clean", "d:dir", "d:dir", "unknown")
+
+	c.Assert(isCommandHandlersRequired(info), Equals, true)
+	c.Assert(genCommandsHandlers(info, nil, nil), Equals,
+		"  case $state in\n"+
+			"    cmd_args)\n"+
+			"      case $words[1] in\n"+
+			"        'clean')\n"+
+			"          _arguments \\\n"+
+			"            '(-d --dir=)'{-d=,--dir=}'[Directory]: :_files' \\\n"+
+			"        ;;\n"+
+			"      esac\n"+
+			"    ;;\n"+
+			"  esac\n")
+}
+
 func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(sanitizeIdentifier("my-App.v1_x"), Equals, "my_App_v1_x")
 	c.Assert(quoteZshString("abc"), Equals, "'abc'")

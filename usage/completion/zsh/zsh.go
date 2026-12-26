@@ -186,7 +186,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) 
 	result += "      case $words[1] in\n"
 
 	for _, cmd := range info.Commands {
-		if len(cmd.BoundOptions) != 0 {
+		if len(getBoundOptions(cmd, info)) != 0 {
 			result += genCommandHandler(cmd, info, opts, fileGlob)
 		}
 	}
@@ -203,13 +203,7 @@ func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, f
 	result := fmt.Sprintf("        %s)\n", quoteZshString(cmd.Name))
 	result += "          _arguments \\\n"
 
-	for _, optName := range cmd.BoundOptions {
-		opt := info.GetOption(optName)
-
-		if opt == nil {
-			continue
-		}
-
+	for _, opt := range getBoundOptions(cmd, info) {
 		result += genOptionDesc(opt, opts, 12, fileGlob)
 	}
 
@@ -270,12 +264,32 @@ func genConflictsExclusion(opts any) string {
 // isCommandHandlersRequired returns true if commands have bound options
 func isCommandHandlersRequired(info *usage.Info) bool {
 	for _, cmd := range info.Commands {
-		if len(cmd.BoundOptions) != 0 {
+		if len(getBoundOptions(cmd, info)) != 0 {
 			return true
 		}
 	}
 
 	return false
+}
+
+// getBoundOptions returns resolved and deduplicated options bound to command
+func getBoundOptions(cmd *usage.Command, info *usage.Info) []*usage.Option {
+	var result []*usage.Option
+
+	seen := make(map[string]bool)
+
+	for _, optName := range cmd.BoundOptions {
+		opt := info.GetOption(optName)
+
+		if opt == nil || seen[opt.Long] {
+			continue
+		}
+
+		seen[opt.Long] = true
+		result = append(result, opt)
+	}
+
+	return result
 }
 
 // getOptionFullName generates combined option name
