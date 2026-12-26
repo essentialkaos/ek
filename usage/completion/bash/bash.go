@@ -54,8 +54,7 @@ _{{COMPNAME_SAFE}}() {
     opt="${cur%%=*}"
     if [[ " $arg_opts " == *" $opt "* ]] ; then
       prefix="${opt}="
-      cur="${cur#*=}"
-      _filedir "$file_glob"
+      _{{COMPNAME_SAFE}}_filedir "${cur#*=}" "$file_glob"
       for ((i=0; i<${#COMPREPLY[@]}; i++)); do
         COMPREPLY[i]="${prefix}${COMPREPLY[i]}"
       done
@@ -64,7 +63,7 @@ _{{COMPNAME_SAFE}}() {
   fi
 
   if [[ " $arg_opts " == *" $prev "* ]] ; then
-    _filedir "$file_glob"
+    _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
     return 0
   fi
 
@@ -90,7 +89,7 @@ _{{COMPNAME_SAFE}}_filter() {
       if [[ -z "$show_files" ]] ; then
         COMPREPLY=($(compgen -W "$opts" -- "$cur"))
       else
-        _filedir "$file_glob"
+        _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
       fi
 
       return 0
@@ -103,7 +102,27 @@ _{{COMPNAME_SAFE}}_filter() {
   fi
 
   if [[ -n "$show_files" ]] ; then
-    _filedir "$file_glob"
+    _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
+  fi
+}
+
+_{{COMPNAME_SAFE}}_filedir() {
+  local value="$1"
+  local file_glob="$2"
+  local file
+
+  if [[ -n "$file_glob" ]] ; then
+    while IFS= read -r file ; do
+      COMPREPLY+=("$file")
+    done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+
+    while IFS= read -r file ; do
+      COMPREPLY+=("$file")
+    done < <(compgen -d -- "$value")
+  else
+    while IFS= read -r file ; do
+      COMPREPLY+=("$file")
+    done < <(compgen -f -- "$value")
   fi
 }
 
