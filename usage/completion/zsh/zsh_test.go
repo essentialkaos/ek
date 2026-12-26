@@ -29,9 +29,9 @@ _test() {
   local -A opt_args
 
   _arguments \
-    '(-a --option-aaa=)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.txt"' \
+    '(-a --option-aaa)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.txt"' \
     '(-b --option-bbb)'{-b,--option-bbb}'[Test option B]' \
-    '(--option-ccc=)'--option-ccc='[Test option C]:file:_files -g "*.txt"' \
+    '(--option-ccc -e --option-eee)'--option-ccc='[Test option C]:file:_files -g "*.txt"' \
     '1: :_test_cmds' \
     '*:: :->cmd_args' && ret=0
 
@@ -39,8 +39,8 @@ _test() {
     case $words[1] in
       'clean')
         _arguments \
-          '(-d --option-ddd)'{-d,--option-ddd}'[Test option D]' \
-          '(-e --option-eee= -d --option-ddd --option-ccc)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
+          '(-d --option-ddd -e --option-eee)'{-d,--option-ddd}'[Test option D]' \
+          '(-e --option-eee --option-ccc -d --option-ddd)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
           '*: :_files -g "*.txt"' && ret=0
         ;;
       *)
@@ -133,11 +133,60 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 			"    case $words[1] in\n"+
 			"      'clean')\n"+
 			"        _arguments \\\n"+
-			"          '(-d --dir=)'{-d=,--dir=}'[Directory]: :_files' && ret=0\n"+
+			"          '(-d --dir)'{-d=,--dir=}'[Directory]: :_files' && ret=0\n"+
 			"        ;;\n"+
 			"    esac\n"+
 			"    return ret\n"+
 			"  fi\n")
+}
+
+func (s *ZSHSuite) TestConflicts(c *C) {
+	c.Assert(getConflictMap(nil), HasLen, 0)
+
+	conflicts := getConflictMap(options.Map{
+		"a:alpha": {Conflicts: []string{"b:beta", "gamma"}},
+		"b:beta":  {Conflicts: ""},
+		"gamma":   {},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "beta", short: "b"},
+		{long: "gamma"},
+	})
+	c.Assert(conflicts["beta"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+	})
+	c.Assert(conflicts["gamma"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+	})
+
+	c.Assert(getConflictMap(options.Map{"x:x": {Conflicts: 100}}), HasLen, 0)
+
+	conflicts = getConflictMap(options.Map{
+		"":        {Conflicts: "missing"},
+		"a:alpha": {Conflicts: []string{"a:alpha", "b:beta", "b:beta", "missing"}},
+		"b:beta":  nil,
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "beta", short: "b"},
+		{long: "missing"},
+	})
+	c.Assert(conflicts["beta"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+	})
+	c.Assert(conflicts["missing"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+	})
+
+	conflicts = getConflictMap(options.Map{
+		"a:alpha": {Conflicts: "x:item10 y:item2"},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "item2", short: "y"},
+		{long: "item10", short: "x"},
+	})
 }
 
 func (s *ZSHSuite) TestEscaping(c *C) {
@@ -162,7 +211,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 
 	c.Assert(strings.Contains(data, `_my_app_v1() {`), Equals, true)
 	c.Assert(strings.Contains(data, `_my_app_v1 "$@"`), Equals, true)
-	c.Assert(strings.Contains(data, `'(-f --file=)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.txt"'`), Equals, true)
+	c.Assert(strings.Contains(data, `'(-f --file)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.txt"'`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean')`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean:Don'\''t [clean]'`), Equals, true)
 }

@@ -10,10 +10,12 @@ package zsh
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/essentialkaos/ek/v14/fmtc"
 	"github.com/essentialkaos/ek/v14/options"
+	"github.com/essentialkaos/ek/v14/sortutil"
 	"github.com/essentialkaos/ek/v14/usage"
 )
 
@@ -89,12 +91,14 @@ func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob []string) 
 		}
 	}
 
+	conflicts := getConflictMap(opts)
+
 	for _, opt := range info.Options {
 		if nonGlobalOptions[opt.Long] {
 			continue
 		}
 
-		result += genOptionDesc(opt, opts, 4, fileGlob)
+		result += genOptionDesc(opt, opts, 4, fileGlob, conflicts)
 	}
 
 	filesSpec := genFilesSpec(info, fileGlob)
@@ -124,7 +128,7 @@ func finishArgumentSpecs(specs string) string {
 }
 
 // genOptionDesc generates description for some option
-func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob []string) string {
+func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob []string, conflicts map[string][]optionRef) string {
 	result := strings.Repeat(" ", prefixSize)
 
 	var isBool, isMergeable bool
@@ -147,20 +151,20 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 		optShort += "="
 	}
 
+	var exclusionParts []string
+
 	if !isMergeable {
-		var exclusion string
+		exclusionParts = appendOptionRef(exclusionParts, opt.Short, opt.Long)
+	}
 
-		if opt.Short != "" {
-			exclusion = fmt.Sprintf("-%s --%s", opt.Short, optLong)
-		} else {
-			exclusion = fmt.Sprintf("--%s", optLong)
+	if conflicts != nil {
+		for _, ref := range conflicts[opt.Long] {
+			exclusionParts = appendOptionRef(exclusionParts, ref.short, ref.long)
 		}
+	}
 
-		if optV != nil && optV.Conflicts != "" {
-			exclusion += genConflictsExclusion(optV.Conflicts)
-		}
-
-		result += quoteZshString("(" + exclusion + ")")
+	if len(exclusionParts) != 0 {
+		result += quoteZshString("(" + strings.Join(exclusionParts, " ") + ")")
 	}
 
 	if opt.Short != "" {
@@ -199,13 +203,14 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) 
 	}
 
 	filesSpec := genFilesSpec(info, fileGlob)
+	conflicts := getConflictMap(opts)
 
 	result := "\n  if [[ $state == cmd_args ]]; then\n"
 	result += "    case $words[1] in\n"
 
 	for _, cmd := range info.Commands {
 		if len(getBoundOptions(cmd, info)) != 0 {
-			result += genCommandHandler(cmd, info, opts, fileGlob, filesSpec)
+			result += genCommandHandler(cmd, info, opts, fileGlob, filesSpec, conflicts)
 		}
 	}
 
@@ -221,14 +226,14 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) 
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string, filesSpec string) string {
+func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string, filesSpec string, conflicts map[string][]optionRef) string {
 	result := fmt.Sprintf("      %s)\n", quoteZshString(cmd.Name))
 	result += "        _arguments \\\n"
 
 	var specs string
 
 	for _, opt := range getBoundOptions(cmd, info) {
-		specs += genOptionDesc(opt, opts, 10, fileGlob)
+		specs += genOptionDesc(opt, opts, 10, fileGlob, conflicts)
 	}
 
 	if filesSpec != "" {
@@ -274,31 +279,115 @@ func genCommandsFunc(info *usage.Info) string {
 	return result
 }
 
-// genConflictsExclusion generates list with conflicts exclusions
-func genConflictsExclusion(opts any) string {
-	var result []string
-	var optSlice []string
+// optionRef holds short and long forms of option
+type optionRef struct {
+	long  string
+	short string
+}
 
-	switch t := opts.(type) {
-	case string:
-		optSlice = strings.Split(t, options.MergeSymbol)
-	case []string:
-		optSlice = t
-	default:
-		return ""
+// getConflictMap returns symmetric map of conflicting options
+func getConflictMap(opts options.Map) map[string][]optionRef {
+	if len(opts) == 0 {
+		return nil
 	}
 
-	for _, opt := range optSlice {
-		long, short := options.ParseOptionName(opt)
+	names := make([]string, 0, len(opts))
 
-		if short != "" {
-			result = append(result, "-"+short, "--"+long)
-		} else {
-			result = append(result, "--"+long)
+	for name := range opts {
+		names = append(names, name)
+	}
+
+	sortutil.StringsNatural(names)
+
+	known := make(map[string]optionRef)
+
+	for _, name := range names {
+		long, short := options.ParseOptionName(name)
+
+		if long != "" {
+			known[long] = optionRef{long: long, short: short}
 		}
 	}
 
-	return " " + strings.Join(result, " ")
+	result := make(map[string][]optionRef)
+	seen := make(map[string]map[string]bool)
+
+	add := func(fromLong string, ref optionRef) {
+		if fromLong == "" || ref.long == "" || ref.long == fromLong {
+			return
+		}
+
+		if seen[fromLong] == nil {
+			seen[fromLong] = make(map[string]bool)
+		}
+
+		if seen[fromLong][ref.long] {
+			return
+		}
+
+		seen[fromLong][ref.long] = true
+		result[fromLong] = append(result[fromLong], ref)
+	}
+
+	for _, name := range names {
+		opt := opts[name]
+
+		if opt == nil {
+			continue
+		}
+
+		sourceLong, sourceShort := options.ParseOptionName(name)
+
+		for _, conflictName := range parseConflictList(opt.Conflicts) {
+			long, short := options.ParseOptionName(conflictName)
+
+			if long == "" {
+				continue
+			}
+
+			target := known[long]
+
+			if target.long == "" {
+				target = optionRef{long: long, short: short}
+			}
+
+			add(sourceLong, target)
+			add(long, optionRef{long: sourceLong, short: sourceShort})
+		}
+	}
+
+	for long := range result {
+		sort.Slice(result[long], func(i, j int) bool {
+			return sortutil.NaturalLess(result[long][i].long, result[long][j].long)
+		})
+	}
+
+	return result
+}
+
+// parseConflictList parses conflicts list from options map value
+func parseConflictList(opts any) []string {
+	switch t := opts.(type) {
+	case string:
+		return strings.Split(t, options.MergeSymbol)
+	case []string:
+		return t
+	default:
+		return nil
+	}
+}
+
+// appendOptionRef appends option tokens to exclusion list
+func appendOptionRef(parts []string, short, long string) []string {
+	if short != "" {
+		parts = append(parts, "-"+short)
+	}
+
+	if long != "" {
+		parts = append(parts, "--"+long)
+	}
+
+	return parts
 }
 
 // isCommandHandlersRequired returns true if commands have bound options
