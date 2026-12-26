@@ -553,7 +553,7 @@ func (o *Option) Print() {
 	fmtc.Printf("  " + formatOptionName(o, colorTag))
 
 	if o.Arg != "" {
-		fmtc.Print(" " + printArgs(o.Arg))
+		fmtc.Print(" " + printArgs(strings.Fields(o.Arg)...))
 	}
 
 	fmtc.Print(getSeparator(size, maxSize, useBreadcrumbs))
@@ -773,19 +773,30 @@ func printExamples(info *Info) {
 	}
 }
 
-// printArgs prints arguments with colors
+// printArgs prints arguments with colors. Optional arguments are enclosed in
+// brackets.
 func printArgs(args ...string) string {
 	var result strings.Builder
 
 	for _, a := range args {
 		if strings.HasPrefix(a, "?") {
-			result.WriteString("{s-}" + a[1:] + "{!} ")
+			result.WriteString("{s-}[" + a[1:] + "]{!} ")
 		} else {
 			result.WriteString("{s}" + a + "{!} ")
 		}
 	}
 
 	return fmtc.Sprint(strings.TrimRight(result.String(), " "))
+}
+
+// getArgSize returns the rendered width of the argument placeholder, including
+// the space separating it from the previous token
+func getArgSize(arg string) int {
+	if strings.HasPrefix(arg, "?") {
+		return strutil.Len(arg) + 2
+	}
+
+	return strutil.Len(arg) + 1
 }
 
 // getRawVersion prints raw (just numbers) version info
@@ -899,11 +910,7 @@ func getCommandSize(cmd *Command) int {
 	size := strutil.Len(cmd.Name) + 2
 
 	for _, arg := range cmd.Args {
-		if strings.HasPrefix(arg, "?") {
-			size += strutil.Len(arg)
-		} else {
-			size += strutil.Len(arg) + 1
-		}
+		size += getArgSize(arg)
 	}
 
 	return size
@@ -920,10 +927,8 @@ func getOptionSize(opt *Option) int {
 	}
 
 	if opt.Arg != "" {
-		size += strutil.Len(opt.Arg)
-
-		if !strings.HasPrefix(opt.Arg, "?") {
-			size++
+		for _, arg := range strings.Fields(opt.Arg) {
+			size += getArgSize(arg)
 		}
 	}
 

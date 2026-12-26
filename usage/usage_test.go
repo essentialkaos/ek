@@ -14,6 +14,8 @@ import (
 	"time"
 
 	. "github.com/essentialkaos/check"
+
+	"github.com/essentialkaos/ek/v14/fmtc"
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -229,6 +231,25 @@ func (s *UsageSuite) TestSeparator(c *C) {
 	c.Assert(getSeparator(5, 10, false), Equals, "       ")
 	c.Assert(getSeparator(5, 10, true), Equals, " {s-}.....{!} ")
 	c.Assert(getSeparator(100, 10, true), Equals, "  ")
+}
+
+func (s *UsageSuite) TestOptionalArgs(c *C) {
+	origDisableColors := fmtc.DisableColors
+	defer func() { fmtc.DisableColors = origDisableColors }()
+
+	fmtc.DisableColors = false
+	c.Assert(printArgs("file", "?mode"), Equals, fmtc.Render("{s}file{!} {s-}[mode]{!}"))
+	c.Assert(printArgs("?arg1", "?arg2"), Equals, fmtc.Render("{s-}[arg1]{!} {s-}[arg2]{!}"))
+	c.Assert(getCommandSize(&Command{Name: "remove", Args: []string{"file", "?mode"}}), Equals, 20)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "?mode"}), Equals, 16)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 21)
+
+	fmtc.DisableColors = true
+	c.Assert(printArgs("file", "?mode"), Equals, "file [mode]")
+	c.Assert(printArgs("?arg1", "?arg2"), Equals, "[arg1] [arg2]")
+	c.Assert(getCommandSize(&Command{Name: "remove", Args: []string{"file", "?mode"}}), Equals, 20)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "?mode"}), Equals, 16)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 21)
 }
 
 func (s *UsageSuite) TestStringEval(c *C) {
