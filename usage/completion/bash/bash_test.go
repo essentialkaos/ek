@@ -21,22 +21,27 @@ const _RESULT_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts show_files
+  local cur cmds opts show_files cmd i
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
-  prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="print clean"
   opts="--option-aaa --option-bbb --option-ccc"
   show_files="true"
   file_glob="[sr]pm"
 
-  case $prev in
+  cmd=""
+  for ((i=1; i<COMP_CWORD; i++)); do
+    if [[ "${COMP_WORDS[i]}" != -* ]] ; then
+      cmd="${COMP_WORDS[i]}"
+      break
+    fi
+  done
+
+  case $cmd in
     clean)
       opts="--option-ddd --option-eee"
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-      return 0
       ;;
 
   esac
@@ -46,7 +51,7 @@ _test() {
     return 0
   fi
 
-  _test_filter "$cmds" "$opts" "$show_files" "$file_glob"
+  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd"
 }
 
 _test_filter() {
@@ -54,24 +59,23 @@ _test_filter() {
   local opts="$2"
   local show_files="$3"
   local file_glob="$4"
+  local cmd="$5"
 
-  local cmd1 cmd2
+  local cmd1
 
   for cmd1 in $cmds ; do
-    for cmd2 in ${COMP_WORDS[*]} ; do
-      if [[ "$cmd1" == "$cmd2" ]] ; then
-        if [[ -z "$show_files" ]] ; then
-          COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-        else
-          _filedir "$file_glob"
-        fi
-
-        return 0
+    if [[ "$cmd1" == "$cmd" ]] ; then
+      if [[ -z "$show_files" ]] ; then
+        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      else
+        _filedir "$file_glob"
       fi
-    done
+
+      return 0
+    fi
   done
 
-  if [[ -n "$cmds" ]] ; then
+  if [[ -n "$cmds" && -z "$cmd" ]] ; then
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
     return 0
   fi
@@ -88,22 +92,27 @@ const _RESULT_NO_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts show_files
+  local cur cmds opts show_files cmd i
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
-  prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="print clean"
   opts="--option-aaa --option-bbb --option-ccc"
   show_files=""
   file_glob=""
 
-  case $prev in
+  cmd=""
+  for ((i=1; i<COMP_CWORD; i++)); do
+    if [[ "${COMP_WORDS[i]}" != -* ]] ; then
+      cmd="${COMP_WORDS[i]}"
+      break
+    fi
+  done
+
+  case $cmd in
     clean)
       opts="--option-ddd --option-eee"
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-      return 0
       ;;
 
   esac
@@ -113,7 +122,7 @@ _test() {
     return 0
   fi
 
-  _test_filter "$cmds" "$opts" "$show_files" "$file_glob"
+  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd"
 }
 
 _test_filter() {
@@ -121,24 +130,23 @@ _test_filter() {
   local opts="$2"
   local show_files="$3"
   local file_glob="$4"
+  local cmd="$5"
 
-  local cmd1 cmd2
+  local cmd1
 
   for cmd1 in $cmds ; do
-    for cmd2 in ${COMP_WORDS[*]} ; do
-      if [[ "$cmd1" == "$cmd2" ]] ; then
-        if [[ -z "$show_files" ]] ; then
-          COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-        else
-          _filedir "$file_glob"
-        fi
-
-        return 0
+    if [[ "$cmd1" == "$cmd" ]] ; then
+      if [[ -z "$show_files" ]] ; then
+        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      else
+        _filedir "$file_glob"
       fi
-    done
+
+      return 0
+    fi
   done
 
-  if [[ -n "$cmds" ]] ; then
+  if [[ -n "$cmds" && -z "$cmd" ]] ; then
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
     return 0
   fi

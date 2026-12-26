@@ -23,16 +23,23 @@ const _BASH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
 _{{COMPNAME_SAFE}}() {
-  local cur prev cmds opts show_files
+  local cur cmds opts show_files cmd i
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
-  prev="${COMP_WORDS[COMP_CWORD-1]}"
 
   cmds="{{COMMANDS}}"
   opts="{{GLOBAL_OPTIONS}}"
   show_files="{{SHOW_FILES}}"
   file_glob="{{FILE_GLOB}}"
+
+  cmd=""
+  for ((i=1; i<COMP_CWORD; i++)); do
+    if [[ "${COMP_WORDS[i]}" != -* ]] ; then
+      cmd="${COMP_WORDS[i]}"
+      break
+    fi
+  done
 
 {{COMMANDS_HANDLERS}}
 
@@ -41,7 +48,7 @@ _{{COMPNAME_SAFE}}() {
     return 0
   fi
 
-  _{{COMPNAME_SAFE}}_filter "$cmds" "$opts" "$show_files" "$file_glob"
+  _{{COMPNAME_SAFE}}_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd"
 }
 
 _{{COMPNAME_SAFE}}_filter() {
@@ -49,24 +56,23 @@ _{{COMPNAME_SAFE}}_filter() {
   local opts="$2"
   local show_files="$3"
   local file_glob="$4"
+  local cmd="$5"
 
-  local cmd1 cmd2
+  local cmd1
 
   for cmd1 in $cmds ; do
-    for cmd2 in ${COMP_WORDS[*]} ; do
-      if [[ "$cmd1" == "$cmd2" ]] ; then
-        if [[ -z "$show_files" ]] ; then
-          COMPREPLY=($(compgen -W "$opts" -- "$cur"))
-        else
-          _filedir "$file_glob"
-        fi
-
-        return 0
+    if [[ "$cmd1" == "$cmd" ]] ; then
+      if [[ -z "$show_files" ]] ; then
+        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      else
+        _filedir "$file_glob"
       fi
-    done
+
+      return 0
+    fi
   done
 
-  if [[ -n "$cmds" ]] ; then
+  if [[ -n "$cmds" && -z "$cmd" ]] ; then
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
     return 0
   fi
@@ -143,7 +149,7 @@ func genCommandsHandlers(info *usage.Info) string {
 
 	var buf bytes.Buffer
 
-	buf.WriteString("  case $prev in\n")
+	buf.WriteString("  case $cmd in\n")
 
 	for _, cmd := range info.Commands {
 		if len(cmd.BoundOptions) != 0 {
@@ -175,8 +181,6 @@ func genCommandHandler(cmd *usage.Command, info *usage.Info) string {
 	}
 
 	fmt.Fprintf(&buf, "      opts=\"%s\"\n", strings.Join(options, " "))
-	buf.WriteString("      COMPREPLY=($(compgen -W \"$opts\" -- \"$cur\"))\n")
-	buf.WriteString("      return 0\n")
 	buf.WriteString("      ;;\n\n")
 
 	return buf.String()
