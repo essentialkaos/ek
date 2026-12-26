@@ -71,12 +71,14 @@ _test_filter() {
     done
   done
 
-  if [[ -z "$show_files" ]] ; then
+  if [[ -n "$cmds" ]] ; then
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
     return 0
   fi
 
-  _filedir "$file_glob"
+  if [[ -n "$show_files" ]] ; then
+    _filedir "$file_glob"
+  fi
 }
 
 complete -F _test test -o filenames
@@ -136,12 +138,14 @@ _test_filter() {
     done
   done
 
-  if [[ -z "$show_files" ]] ; then
+  if [[ -n "$cmds" ]] ; then
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
     return 0
   fi
 
-  _filedir "$file_glob"
+  if [[ -n "$show_files" ]] ; then
+    _filedir "$file_glob"
+  fi
 }
 
 complete -F _test test 
