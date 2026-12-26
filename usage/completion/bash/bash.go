@@ -119,12 +119,23 @@ _{{COMPNAME_SAFE}}_filter() {
 _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file
+  local file nocasematch_set
 
   if [[ -n "$file_glob" ]] ; then
+    nocasematch_set=""
+    if shopt -q nocasematch ; then
+      nocasematch_set="true"
+    fi
+
+    shopt -s nocasematch
+
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
     done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+
+    if [[ -z "$nocasematch_set" ]] ; then
+      shopt -u nocasematch
+    fi
 
     while IFS= read -r file ; do
       COMPREPLY+=("$file")

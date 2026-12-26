@@ -128,12 +128,23 @@ _test_filter() {
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file
+  local file nocasematch_set
 
   if [[ -n "$file_glob" ]] ; then
+    nocasematch_set=""
+    if shopt -q nocasematch ; then
+      nocasematch_set="true"
+    fi
+
+    shopt -s nocasematch
+
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
     done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+
+    if [[ -z "$nocasematch_set" ]] ; then
+      shopt -u nocasematch
+    fi
 
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
@@ -253,12 +264,23 @@ _test_filter() {
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file
+  local file nocasematch_set
 
   if [[ -n "$file_glob" ]] ; then
+    nocasematch_set=""
+    if shopt -q nocasematch ; then
+      nocasematch_set="true"
+    fi
+
+    shopt -s nocasematch
+
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
     done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+
+    if [[ -z "$nocasematch_set" ]] ; then
+      shopt -u nocasematch
+    fi
 
     while IFS= read -r file ; do
       COMPREPLY+=("$file")
@@ -381,11 +403,13 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 	info := genTestUsageInfo(false)
 
 	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb", ""}, "txt"), DeepEquals,
-		[]string{"a.txt", "sub"})
+		[]string{"a.txt", "c.TXT", "sub"})
+	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb", ""}, "TXT"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub"})
 	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb=a"}, "txt"), DeepEquals,
 		[]string{"--option-bbb=a.txt"})
 	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "print", ""}, "txt"), DeepEquals,
-		[]string{"a.txt", "sub"})
+		[]string{"a.txt", "c.TXT", "sub"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
@@ -406,7 +430,7 @@ func (s *BashSuite) TestRuntimeEndOfOptions(c *C) {
 	c.Assert(getCompletion(c, info, []string{"test", "clean", "--", "-"}), HasLen, 0)
 	c.Assert(getCompletion(c, info, []string{"test", "--", "clean", "-"}), HasLen, 0)
 	c.Assert(getCompletion(c, genTestUsageInfo(true), []string{"test", "clean", "--", ""}, "txt"), DeepEquals,
-		[]string{"a.txt", "sub"})
+		[]string{"a.txt", "c.TXT", "sub"})
 }
 
 func (s *BashSuite) TestRuntimeOptionalOptionArgs(c *C) {
@@ -446,6 +470,7 @@ func getCompletion(c *C, info *usage.Info, words []string, fileExt ...string) []
 	c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
 	c.Assert(os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0644), IsNil)
 	c.Assert(os.WriteFile(filepath.Join(dir, "b.go"), nil, 0644), IsNil)
+	c.Assert(os.WriteFile(filepath.Join(dir, "c.TXT"), nil, 0644), IsNil)
 	c.Assert(os.Mkdir(filepath.Join(dir, "sub"), 0755), IsNil)
 
 	args := []string{
