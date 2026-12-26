@@ -36,7 +36,6 @@ _{{COMPNAME_SAFE}}() {
 {{COMMANDS_HANDLERS}}
   return ret
 }
-
 {{COMMANDS_FUNC}}
 _{{COMPNAME_SAFE}} "$@"
 `
@@ -257,12 +256,10 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 		}
 	}
 
-	switch len(specNames) {
-	case 0:
-		// no option names
-	case 1:
+	switch {
+	case len(specNames) == 1:
 		result += specNames[0]
-	default:
+	case len(specNames) > 1:
 		result += "{" + strings.Join(specNames, ",") + "}"
 	}
 
@@ -391,7 +388,7 @@ func genCommandsFunc(info *usage.Info) string {
 		return ""
 	}
 
-	result := "_{{COMPNAME_SAFE}}_cmds() {\n"
+	result := "\n_{{COMPNAME_SAFE}}_cmds() {\n"
 	result += "  local -a commands\n"
 	result += "  commands=(\n"
 

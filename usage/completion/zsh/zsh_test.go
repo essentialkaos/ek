@@ -543,6 +543,10 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(strings.Contains(data, "#compdef my_app\n"), Equals, true)
 	c.Assert(strings.Contains(data, "_my_app() {"), Equals, true)
 	c.Assert(strings.Contains(data, "#compdef my\napp"), Equals, false)
+
+	data = Generate(usage.NewInfo(""), nil, "test")
+	c.Assert(strings.Contains(data, "  return ret\n}\n\n_test \"$@\"\n"), Equals, true)
+	c.Assert(strings.Contains(data, "}\n\n\n"), Equals, false)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
