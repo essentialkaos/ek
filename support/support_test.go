@@ -37,35 +37,35 @@ func (s *SupportSuite) TestCollect(c *C) {
 	os.Setenv("SUPPORT_VAR", "123")
 
 	chks := []Check{
-		Check{CHECK_OK, "Test", ""},
-		Check{CHECK_OK, "Test", "Test message"},
-		Check{CHECK_ERROR, "Test", "Test message"},
-		Check{CHECK_WARN, "Test", "Test message"},
-		Check{CHECK_SKIP, "Test", "Test message"},
-		Check{CHECK_WARN, "", "Test message"},
+		{CHECK_OK, "Test", ""},
+		{CHECK_OK, "Test", "Test message"},
+		{CHECK_ERROR, "Test", "Test message"},
+		{CHECK_WARN, "Test", "Test message"},
+		{CHECK_SKIP, "Test", "Test message"},
+		{CHECK_WARN, "", "Test message"},
 	}
 
 	deps := []Dep{
-		Dep{"test", "1.0", ""},
-		Dep{"test", "1.0", "0000"},
+		{"test", "1.0", ""},
+		{"test", "1.0", "0000"},
 	}
 
 	pkgs := []Pkg{
-		Pkg{"test", "1.2.3"},
-		Pkg{"test", ""},
-		Pkg{},
+		{"test", "1.2.3"},
+		{"test", ""},
+		{},
 	}
 
 	services := []Service{
-		Service{"test1", STATUS_WORKS, true, true},
-		Service{"test2", STATUS_STOPPED, true, false},
-		Service{"test3", STATUS_UNKNOWN, false, false},
+		{"test1", STATUS_WORKS, true, true},
+		{"test2", STATUS_STOPPED, true, false},
+		{"test3", STATUS_UNKNOWN, false, false},
 	}
 
 	apps := []App{
-		App{"test", "1.2.3"},
-		App{"test", ""},
-		App{},
+		{"test", "1.2.3"},
+		{"test", ""},
+		{},
 	}
 
 	resources := &ResourcesInfo{
@@ -100,7 +100,7 @@ func (s *SupportSuite) TestCollect(c *C) {
 	c.Assert(i.WithChecks(chks...), NotNil)
 	c.Assert(i.WithEnvVars("", "SUPPORT_VAR", "TERM", "CI"), NotNil)
 	c.Assert(i.WithNetwork(&NetworkInfo{PublicIP: "192.168.1.1", Hostname: "test.loc"}), NotNil)
-	c.Assert(i.WithFS([]FSInfo{FSInfo{}, FSInfo{"/", "/dev/vda1", "ext4", 1000, 10000}}), NotNil)
+	c.Assert(i.WithFS([]FSInfo{{}, {"/", "/dev/vda1", "ext4", 1000, 10000}}), NotNil)
 	c.Assert(i.WithResources(resources), NotNil)
 	c.Assert(i.WithKernel(params), NotNil)
 
@@ -197,15 +197,15 @@ func (s *SupportSuite) TestColorBulletGen(c *C) {
 
 func (s *SupportSuite) TestSizeCalc(c *C) {
 	c.Assert(getMaxKeySize([]EnvVar{
-		EnvVar{"Test", "1"}, EnvVar{"TestABCD1234", "1"}, EnvVar{"Te", "1"},
+		{"Test", "1"}, {"TestABCD1234", "1"}, {"Te", "1"},
 	}), Equals, 12)
 
 	c.Assert(getMaxAppNameSize([]App{
-		App{"test", "1"}, App{"testABCD1234", "1"}, App{"t", "1"},
+		{"test", "1"}, {"testABCD1234", "1"}, {"t", "1"},
 	}), Equals, 12)
 
 	c.Assert(getMaxDeviceNameSize([]FSInfo{
-		FSInfo{Device: "/dev/sda1"}, FSInfo{Device: "/dev/test/test"}, FSInfo{Device: "/dev"},
+		{Device: "/dev/sda1"}, {Device: "/dev/test/test"}, {Device: "/dev"},
 	}), Equals, 14)
 }
 

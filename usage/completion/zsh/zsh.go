@@ -44,8 +44,8 @@ _{{COMPNAME}} "$@"
 func Generate(info *usage.Info, opts options.Map, name string, fileGlob ...string) string {
 	result := _ZSH_TEMPLATE
 
-	result = strings.ReplaceAll(result, "{{GLOBAL_ARGS}}", genGlobalOptionList(info, opts))
-	result = strings.ReplaceAll(result, "{{COMMANDS_HANDLERS}}", genCommandsHandlers(info, opts))
+	result = strings.ReplaceAll(result, "{{GLOBAL_ARGS}}", genGlobalOptionList(info, opts, fileGlob))
+	result = strings.ReplaceAll(result, "{{COMMANDS_HANDLERS}}", genCommandsHandlers(info, opts, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMMANDS_FUNC}}", genCommandsFunc(info))
 	result = strings.ReplaceAll(result, "{{FILES_HANDLER}}", genFilesHandler(info, fileGlob))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
@@ -65,15 +65,20 @@ func genFilesHandler(info *usage.Info, fileGlob []string) string {
 		return ""
 	}
 
+	return "  " + genFilesAction(fileGlob)
+}
+
+// genFilesAction generates action for showing files
+func genFilesAction(fileGlob []string) string {
 	if len(fileGlob) != 0 {
-		return "  _files -g \"" + fileGlob[0] + "\""
+		return "_files -g \"" + fileGlob[0] + "\""
 	}
 
-	return "  _files"
+	return "_files"
 }
 
 // genGlobalOptionList generates list with global options
-func genGlobalOptionList(info *usage.Info, opts options.Map) string {
+func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob []string) string {
 	var result string
 
 	nonGlobalOptions := make(map[string]bool)
@@ -89,7 +94,7 @@ func genGlobalOptionList(info *usage.Info, opts options.Map) string {
 			continue
 		}
 
-		result += genOptionDesc(opt, opts, 4)
+		result += genOptionDesc(opt, opts, 4, fileGlob)
 	}
 
 	if len(info.Commands) != 0 {
@@ -102,13 +107,14 @@ func genGlobalOptionList(info *usage.Info, opts options.Map) string {
 }
 
 // genOptionDesc generates description for some option
-func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int) string {
+func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob []string) string {
 	result := strings.Repeat(" ", prefixSize)
 
 	var isBool, isMergeable bool
 	var optV *options.V
 
 	optLong := opt.Long
+	optShort := opt.Short
 
 	if opts != nil {
 		optV = opts[getOptionFullName(opt)]
@@ -121,6 +127,7 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int) string {
 
 	if !isBool {
 		optLong += "="
+		optShort += "="
 	}
 
 	if !isMergeable {
@@ -140,19 +147,36 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int) string {
 	}
 
 	if opt.Short != "" {
-		result += fmt.Sprintf("{-%s,--%s}", opt.Short, optLong)
+		result += fmt.Sprintf("{-%s,--%s}", optShort, optLong)
 	} else {
-		result += fmt.Sprintf("--%s", opt.Long)
+		result += fmt.Sprintf("--%s", optLong)
 	}
 
-	result += fmt.Sprintf("'[%s]'", fmtc.Clean(opt.Desc))
+	spec := fmt.Sprintf("[%s]", fmtc.Clean(opt.Desc))
+
+	if !isBool {
+		spec += fmt.Sprintf(":%s:%s", getOptionArgMessage(opt), genFilesAction(fileGlob))
+	}
+
+	result += fmt.Sprintf("'%s'", spec)
 	result += " \\\n"
 
 	return result
 }
 
+// getOptionArgMessage returns option argument placeholder for completion
+func getOptionArgMessage(opt *usage.Option) string {
+	arg := strings.TrimPrefix(opt.Arg, "?")
+
+	if arg == "" {
+		return " "
+	}
+
+	return arg
+}
+
 // genCommandsHandlers generates handlers for commands
-func genCommandsHandlers(info *usage.Info, opts options.Map) string {
+func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob []string) string {
 	if !isCommandHandlersRequired(info) {
 		return ""
 	}
@@ -163,7 +187,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 
 	for _, cmd := range info.Commands {
 		if len(cmd.BoundOptions) != 0 {
-			result += genCommandHandler(cmd, info, opts)
+			result += genCommandHandler(cmd, info, opts, fileGlob)
 		}
 	}
 
@@ -175,7 +199,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map) string {
+func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, fileGlob []string) string {
 	result := fmt.Sprintf("        %s)\n", cmd.Name)
 	result += "          _arguments \\\n"
 
@@ -186,7 +210,7 @@ func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map) s
 			continue
 		}
 
-		result += genOptionDesc(opt, opts, 12)
+		result += genOptionDesc(opt, opts, 12, fileGlob)
 	}
 
 	result += "        ;;\n"

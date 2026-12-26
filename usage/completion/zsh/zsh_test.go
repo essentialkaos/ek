@@ -26,9 +26,9 @@ typeset -A opt_args
 
 _test() {
   _arguments \
-    '(-a --option-aaa=)'{-a,--option-aaa=}'[Test option A]' \
+    '(-a --option-aaa=)'{-a=,--option-aaa=}'[Test option A]: :_files -g "*.txt"' \
     '(-b --option-bbb)'{-b,--option-bbb}'[Test option B]' \
-    '(--option-ccc=)'--option-ccc'[Test option C]' \
+    '(--option-ccc=)'--option-ccc='[Test option C]:file:_files -g "*.txt"' \
     '1: :_test_cmds' \
     '*:: :->cmd_args' && ret=0
 
@@ -38,7 +38,7 @@ _test() {
         clean)
           _arguments \
             '(-d --option-ddd)'{-d,--option-ddd}'[Test option D]' \
-            '(-e --option-eee= -d --option-ddd --option-ccc)'{-e,--option-eee=}'[Test option E]' \
+            '(-e --option-eee= -d --option-ddd --option-ccc)'{-e=,--option-eee=}'[Test option E]: :_files -g "*.txt"' \
         ;;
       esac
     ;;
@@ -82,7 +82,7 @@ func (s *ZSHSuite) TestGenerator(c *C) {
 func (s *ZSHSuite) TestAuxi(c *C) {
 	info := usage.NewInfo("")
 
-	c.Assert(genCommandsHandlers(info, nil), Equals, "")
+	c.Assert(genCommandsHandlers(info, nil, nil), Equals, "")
 	c.Assert(genCommandsFunc(info), Equals, "")
 
 	c.Assert(genFilesHandler(info, nil), Equals, "")
@@ -123,7 +123,7 @@ func genTestUsageInfo() *usage.Info {
 
 	info.AddOption("a:option-aaa", "Test option A")
 	info.AddOption("b:option-bbb", "Test option B", "?bbb")
-	info.AddOption("option-ccc", "Test option C")
+	info.AddOption("option-ccc", "Test option C", "file")
 
 	info.AddOption("d:option-ddd", "Test option D")
 	info.AddOption("e:option-eee", "Test option E")

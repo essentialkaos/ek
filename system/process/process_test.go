@@ -68,7 +68,7 @@ func (s *ProcessSuite) TestGetTreeAux(c *C) {
 	c.Assert(p1, Equals, -1)
 	c.Assert(p2, Equals, -1)
 
-	processListToTree([]*ProcessInfo{&ProcessInfo{Parent: -1}}, 0)
+	processListToTree([]*ProcessInfo{{Parent: -1}}, 0)
 
 	pidDir := s.CreateFakeProcFS(c, "10000", "status", "Tgid: \nPPid: \n")
 	tree, err := readProcessInfo(pidDir, "10000", map[int]string{})
