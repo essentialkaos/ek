@@ -23,7 +23,7 @@ const _BASH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
 _{{COMPNAME_SAFE}}() {
-  local cur prev cmds opts arg_opts show_files cmd i opt prefix
+  local cur prev cmds opts arg_opts show_files file_glob cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -72,7 +72,7 @@ _{{COMPNAME_SAFE}}() {
     return 0
   fi
 
-  _{{COMPNAME_SAFE}}_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd"
+  _{{COMPNAME_SAFE}}_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur"
 }
 
 _{{COMPNAME_SAFE}}_filter() {
@@ -81,6 +81,7 @@ _{{COMPNAME_SAFE}}_filter() {
   local show_files="$3"
   local file_glob="$4"
   local cmd="$5"
+  local cur="$6"
 
   local cmd1
 

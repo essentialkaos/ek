@@ -21,7 +21,7 @@ const _RESULT_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts show_files cmd i opt prefix
+  local cur prev cmds opts arg_opts show_files file_glob cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -75,7 +75,7 @@ _test() {
     return 0
   fi
 
-  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd"
+  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur"
 }
 
 _test_filter() {
@@ -84,6 +84,7 @@ _test_filter() {
   local show_files="$3"
   local file_glob="$4"
   local cmd="$5"
+  local cur="$6"
 
   local cmd1
 
@@ -136,7 +137,7 @@ const _RESULT_NO_FILES = `# Completion for test
 # This completion is automatically generated
 
 _test() {
-  local cur prev cmds opts arg_opts show_files cmd i opt prefix
+  local cur prev cmds opts arg_opts show_files file_glob cmd i opt prefix
 
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
@@ -190,7 +191,7 @@ _test() {
     return 0
   fi
 
-  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd"
+  _test_filter "$cmds" "$opts" "$show_files" "$file_glob" "$cmd" "$cur"
 }
 
 _test_filter() {
@@ -199,6 +200,7 @@ _test_filter() {
   local show_files="$3"
   local file_glob="$4"
   local cmd="$5"
+  local cur="$6"
 
   local cmd1
 
