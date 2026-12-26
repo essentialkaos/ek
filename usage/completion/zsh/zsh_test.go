@@ -9,11 +9,13 @@ package zsh
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -218,6 +220,15 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 }
 
 func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
+	if runtime.GOOS == "windows" {
+		c.Skip("zsh runtime tests are not supported on Windows")
+	}
+
+	zshBin, err := exec.LookPath("zsh")
+	if err != nil {
+		c.Skip("zsh is not available: " + err.Error())
+	}
+
 	info := usage.NewInfo("", "file")
 
 	info.AddCommand("print", "Print command")
@@ -239,88 +250,136 @@ func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
 		"q:quote": {Type: options.BOOL},
 	}
 
-	out := getRuntimeCompletion(c, info, opts, "mycmd", "mycmd cl", "txt")
-	c.Assert(strings.Contains(out, "mycmd clean"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --al", "txt")
-	c.Assert(strings.Contains(out, "mycmd --alpha"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --ex", "txt")
-	c.Assert(strings.Contains(out, "mycmd --extra"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print a", "txt")
-	c.Assert(strings.Contains(out, "mycmd print a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print c", "txt")
-	c.Assert(strings.Contains(out, "mycmd print c.TXT"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --dir a", "txt")
-	c.Assert(strings.Contains(out, "mycmd --dir a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd clean --ga", "txt")
-	c.Assert(strings.Contains(out, "mycmd clean --gamma"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --mo", "txt")
-	c.Assert(strings.Contains(out, "mycmd --mode"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd --qu", "txt")
-	c.Assert(strings.Contains(out, "mycmd --quote"), Equals, true, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd -- --al", "txt")
-	c.Assert(strings.Contains(out, "mycmd --alpha"), Equals, false, Commentf("zsh output:\n%s", out))
-
-	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print b", "txt", "go")
-	c.Assert(strings.Contains(out, "mycmd print b.go"), Equals, true, Commentf("zsh output:\n%s", out))
-
 	argsInfo := usage.NewInfo("")
 	argsInfo.AddCommand("read", "Read file", "file")
 
-	out = getRuntimeCompletion(c, argsInfo, nil, "mycmd", "mycmd read a", "txt")
-	c.Assert(strings.Contains(out, "mycmd read a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
+	cases := []runtimeCase{
+		{info: info, opts: opts, keys: "mycmd cl", fileExt: []string{"txt"}, contains: "mycmd clean"},
+		{info: info, opts: opts, keys: "mycmd --al", fileExt: []string{"txt"}, contains: "mycmd --alpha"},
+		{info: info, opts: opts, keys: "mycmd --ex", fileExt: []string{"txt"}, contains: "mycmd --extra"},
+		{info: info, opts: opts, keys: "mycmd print a", fileExt: []string{"txt"}, contains: "mycmd print a.txt"},
+		{info: info, opts: opts, keys: "mycmd print c", fileExt: []string{"txt"}, contains: "mycmd print c.TXT"},
+		{info: info, opts: opts, keys: "mycmd --dir a", fileExt: []string{"txt"}, contains: "mycmd --dir a.txt"},
+		{info: info, opts: opts, keys: "mycmd clean --ga", fileExt: []string{"txt"}, contains: "mycmd clean --gamma"},
+		{info: info, opts: opts, keys: "mycmd --mo", fileExt: []string{"txt"}, contains: "mycmd --mode"},
+		{info: info, opts: opts, keys: "mycmd --qu", fileExt: []string{"txt"}, contains: "mycmd --quote"},
+		{info: info, opts: opts, keys: "mycmd -- --al", fileExt: []string{"txt"}, notContains: "mycmd --alpha"},
+		{info: info, opts: opts, keys: "mycmd print b", fileExt: []string{"txt", "go"}, contains: "mycmd print b.go"},
+		{info: argsInfo, keys: "mycmd read a", fileExt: []string{"txt"}, contains: "mycmd read a.txt"},
+	}
+
+	results := make([]runtimeResult, len(cases))
+	semaphore := make(chan struct{}, 4)
+
+	var wg sync.WaitGroup
+
+	for i, tc := range cases {
+		wg.Add(1)
+
+		go func(index int, testCase runtimeCase) {
+			defer wg.Done()
+
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			out, err := runRuntimeCompletion(zshBin, testCase, "mycmd")
+			results[index] = runtimeResult{out: out, err: err}
+		}(i, tc)
+	}
+
+	wg.Wait()
+
+	for i, tc := range cases {
+		result := results[i]
+
+		c.Assert(result.err, IsNil, Commentf("zsh %s error: %s", tc.keys, result.err))
+
+		if tc.contains != "" {
+			c.Assert(strings.Contains(result.out, tc.contains), Equals, true, Commentf("zsh output for %q: %s", tc.keys, result.out))
+		}
+
+		if tc.notContains != "" {
+			c.Assert(strings.Contains(result.out, tc.notContains), Equals, false, Commentf("zsh output for %q: %s", tc.keys, result.out))
+		}
+	}
 }
 
-// getRuntimeCompletion runs zsh completion interactively using zpty and returns
-// captured terminal output for given input keys
-func getRuntimeCompletion(c *C, info *usage.Info, opts options.Map, name, keys string, fileExt ...string) string {
-	if runtime.GOOS == "windows" {
-		c.Skip("zsh runtime tests are not supported on Windows")
-	}
+// runtimeCase describes single runtime completion test case
+type runtimeCase struct {
+	info        *usage.Info
+	opts        options.Map
+	keys        string
+	fileExt     []string
+	contains    string
+	notContains string
+}
 
-	zshBin, err := exec.LookPath("zsh")
+// runtimeResult holds output and error of runtime completion test case
+type runtimeResult struct {
+	out string
+	err error
+}
+
+// runRuntimeCompletion runs zsh completion interactively using zpty and returns
+// captured terminal output for given test case
+func runRuntimeCompletion(zshBin string, testCase runtimeCase, name string) (string, error) {
+	dir, err := os.MkdirTemp("", "ek-zsh-runtime-*")
 	if err != nil {
-		c.Skip("zsh is not available: " + err.Error())
+		return "", err
 	}
 
-	dir := c.MkDir()
+	defer os.RemoveAll(dir)
+
 	fpathDir := filepath.Join(dir, "fpath")
 
-	c.Assert(os.Mkdir(fpathDir, 0755), IsNil)
+	err = os.Mkdir(fpathDir, 0755)
+	if err != nil {
+		return "", err
+	}
 
-	script := Generate(info, opts, name, fileExt...)
-	compPath := filepath.Join(fpathDir, "_"+name)
-	c.Assert(os.WriteFile(compPath, []byte(script), 0644), IsNil)
+	script := Generate(testCase.info, testCase.opts, name, testCase.fileExt...)
+	err = os.WriteFile(filepath.Join(fpathDir, "_"+name), []byte(script), 0644)
+	if err != nil {
+		return "", err
+	}
 
-	c.Assert(os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0644), IsNil)
-	c.Assert(os.WriteFile(filepath.Join(dir, "b.go"), nil, 0644), IsNil)
-	c.Assert(os.WriteFile(filepath.Join(dir, "c.TXT"), nil, 0644), IsNil)
-	c.Assert(os.Mkdir(filepath.Join(dir, "sub"), 0755), IsNil)
+	for _, fileName := range []string{"a.txt", "b.go", "c.TXT"} {
+		err = os.WriteFile(filepath.Join(dir, fileName), nil, 0644)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	err = os.Mkdir(filepath.Join(dir, "sub"), 0755)
+	if err != nil {
+		return "", err
+	}
 
 	driverPath := filepath.Join(dir, "driver.zsh")
-	c.Assert(os.WriteFile(driverPath, []byte(_ZSH_DRIVER), 0644), IsNil)
+	err = os.WriteFile(driverPath, []byte(_ZSH_DRIVER), 0644)
+	if err != nil {
+		return "", err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	args := []string{"-f", driverPath, name, fpathDir, filepath.Join(dir, "compdump"), keys}
+	args := []string{"-f", driverPath, name, fpathDir, filepath.Join(dir, "compdump"), testCase.keys}
 	cmd := exec.CommandContext(ctx, zshBin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "TERM=xterm")
 
 	out, err := cmd.CombinedOutput()
-	c.Assert(err, IsNil, Commentf("zsh output:\n%s", out))
-	c.Assert(strings.Contains(string(out), "<<ERR>>"), Equals, false, Commentf("zsh output:\n%s", out))
+	if err != nil {
+		return "", fmt.Errorf("%w\n%s", err, out)
+	}
 
 	result := string(out)
+
+	if strings.Contains(result, "<<ERR>>") {
+		return "", fmt.Errorf("zsh driver error:\n%s", result)
+	}
+
 	start := strings.Index(result, "<<OUT>>")
 	end := strings.Index(result, "<<END>>")
 
@@ -328,7 +387,7 @@ func getRuntimeCompletion(c *C, info *usage.Info, opts options.Map, name, keys s
 		result = result[start+len("<<OUT>>") : end]
 	}
 
-	return result
+	return result, nil
 }
 
 func (s *ZSHSuite) TestOptionArgs(c *C) {
