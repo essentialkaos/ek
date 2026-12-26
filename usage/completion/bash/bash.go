@@ -192,18 +192,26 @@ func genGlobalOptionsList(info *usage.Info) string {
 
 // genCommandsHandlers generates command handler
 func genCommandsHandlers(info *usage.Info) string {
-	if !isCommandHandlersRequired(info) {
-		return ""
-	}
-
 	var buf bytes.Buffer
-
-	buf.WriteString("  case $cmd in\n")
+	var hasHandlers bool
 
 	for _, cmd := range info.Commands {
-		if len(cmd.BoundOptions) != 0 {
-			buf.WriteString(genCommandHandler(cmd, info))
+		options := getBoundOptionTokens(cmd, info)
+
+		if len(options) == 0 {
+			continue
 		}
+
+		if !hasHandlers {
+			buf.WriteString("  case $cmd in\n")
+			hasHandlers = true
+		}
+
+		buf.WriteString(genCommandHandler(cmd, options))
+	}
+
+	if !hasHandlers {
+		return ""
 	}
 
 	buf.WriteString("  esac")
@@ -212,23 +220,10 @@ func genCommandsHandlers(info *usage.Info) string {
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, info *usage.Info) string {
+func genCommandHandler(cmd *usage.Command, options []string) string {
 	var buf bytes.Buffer
 
 	fmt.Fprintf(&buf, "    %s)\n", cmd.Name)
-
-	var options []string
-
-	for _, optName := range cmd.BoundOptions {
-		opt := info.GetOption(optName)
-
-		if opt == nil {
-			continue
-		}
-
-		options = append(options, getOptionTokens(opt)...)
-	}
-
 	fmt.Fprintf(&buf, "      opts=\"%s\"\n", strings.Join(options, " "))
 	buf.WriteString("      ;;\n\n")
 
@@ -249,12 +244,32 @@ func genCommandsList(info *usage.Info) string {
 // isCommandHandlersRequired returns true if commands have bound options
 func isCommandHandlersRequired(info *usage.Info) bool {
 	for _, cmd := range info.Commands {
-		if len(cmd.BoundOptions) != 0 {
+		if len(getBoundOptionTokens(cmd, info)) != 0 {
 			return true
 		}
 	}
 
 	return false
+}
+
+// getBoundOptionTokens returns all supported forms of options bound to the
+// given command
+func getBoundOptionTokens(cmd *usage.Command, info *usage.Info) []string {
+	var options []string
+	seen := make(map[string]bool)
+
+	for _, optName := range cmd.BoundOptions {
+		opt := info.GetOption(optName)
+
+		if opt == nil || seen[opt.Long] {
+			continue
+		}
+
+		seen[opt.Long] = true
+		options = append(options, getOptionTokens(opt)...)
+	}
+
+	return options
 }
 
 // genOptionsWithArgsList generates list of options that accept an argument

@@ -283,6 +283,24 @@ func (s *BashSuite) TestAuxi(c *C) {
 	c.Assert(getOptionTokens(&usage.Option{Long: "dir"}), DeepEquals, []string{"--dir"})
 }
 
+func (s *BashSuite) TestCommandHandlers(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("clean", "Clean command")
+	info.AddCommand("run", "Run command")
+	info.BoundOptions("clean", "unknown")
+
+	c.Assert(isCommandHandlersRequired(info), Equals, false)
+	c.Assert(genCommandsHandlers(info), Equals, "")
+
+	info.AddOption("d:dir", "Directory", "path")
+	info.BoundOptions("run", "d:dir", "d:dir", "unknown")
+
+	c.Assert(isCommandHandlersRequired(info), Equals, true)
+	c.Assert(genCommandsHandlers(info), Equals,
+		"  case $cmd in\n    run)\n      opts=\"--dir -d\"\n      ;;\n\n  esac")
+}
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 func genTestUsageInfo(withFiles bool) *usage.Info {
