@@ -271,6 +271,12 @@ func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
 
 	out = getRuntimeCompletion(c, info, opts, "mycmd", "mycmd print b", "txt", "go")
 	c.Assert(strings.Contains(out, "mycmd print b.go"), Equals, true, Commentf("zsh output:\n%s", out))
+
+	argsInfo := usage.NewInfo("")
+	argsInfo.AddCommand("read", "Read file", "file")
+
+	out = getRuntimeCompletion(c, argsInfo, nil, "mycmd", "mycmd read a", "txt")
+	c.Assert(strings.Contains(out, "mycmd read a.txt"), Equals, true, Commentf("zsh output:\n%s", out))
 }
 
 // getRuntimeCompletion runs zsh completion interactively using zpty and returns
@@ -398,6 +404,19 @@ func (s *ZSHSuite) TestCommandArgs(c *C) {
 
 	c.Assert(strings.Contains(data, "      'show')"), Equals, false)
 	c.Assert(strings.Contains(data, "      *)"), Equals, true)
+
+	info = usage.NewInfo("")
+	info.AddCommand("add", "Add item", "file")
+
+	data = Generate(info, nil, "test", "txt")
+
+	c.Assert(strings.Contains(data,
+		"      'add')\n"+
+			"        _arguments -S \\\n"+
+			"          '*: :_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"        ;;\n"),
+		Equals, true)
+	c.Assert(strings.Contains(data, `    '*:: :->cmd_args'`), Equals, true)
 }
 
 func (s *ZSHSuite) TestAliases(c *C) {

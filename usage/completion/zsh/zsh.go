@@ -562,10 +562,10 @@ func appendOptionRef(parts []string, short, long string) []string {
 	return parts
 }
 
-// isCommandHandlersRequired returns true if commands have bound options
+// isCommandHandlersRequired returns true if commands need dedicated handlers
 func isCommandHandlersRequired(info *usage.Info) bool {
 	for _, cmd := range info.Commands {
-		if len(getBoundOptions(cmd, info)) != 0 {
+		if len(getBoundOptions(cmd, info)) != 0 || len(cmd.Args) != 0 {
 			return true
 		}
 	}
