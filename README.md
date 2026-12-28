@@ -94,6 +94,7 @@ Currently we support Linux and macOS (_except some packages_). All packages have
 - [`tmp`](https://kaos.sh/g/ek.v14/tmp) — Package provides methods for working with temporary data
 - [`usage`](https://kaos.sh/g/ek.v14/usage) — Package usage provides methods and structs for generating usage info for command-line tools
 - [`usage/update`](https://kaos.sh/g/ek.v14/usage/update) — Package contains update checkers for different services
+- [`usage/completion`](https://kaos.sh/g/ek.v14/usage/completion) — Package provides methods for generating and installing completion scripts for installed shells
 - [`usage/completion/bash`](https://kaos.sh/g/ek.v14/usage/completion/bash) — Package provides methods for generating bash completion
 - [`usage/completion/fish`](https://kaos.sh/g/ek.v14/usage/completion/fish) — Package provides methods for generating fish completion
 - [`usage/completion/zsh`](https://kaos.sh/g/ek.v14/usage/completion/zsh) — Package provides methods for generating zsh completion

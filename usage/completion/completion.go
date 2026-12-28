@@ -1,0 +1,149 @@
+// Package completion provides methods for generating and installing shell
+// completion scripts
+package completion
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+//                                                                                    //
+//                         Copyright (c) 2026 ESSENTIAL KAOS                          //
+//      Apache License, Version 2.0 <https://www.apache.org/licenses/LICENSE-2.0>     //
+//                                                                                    //
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/essentialkaos/ek/v14/errors"
+	"github.com/essentialkaos/ek/v14/options"
+	"github.com/essentialkaos/ek/v14/usage"
+	"github.com/essentialkaos/ek/v14/usage/completion/bash"
+	"github.com/essentialkaos/ek/v14/usage/completion/fish"
+	"github.com/essentialkaos/ek/v14/usage/completion/zsh"
+)
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// Supported shell names
+const (
+	BASH = "bash"
+	ZSH  = "zsh"
+	FISH = "fish"
+)
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// ErrRootRequired is returned when completion installation is attempted without
+// root privileges
+var ErrRootRequired = errors.New("you must have superuser (root) privileges to install shell completions")
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// lookPath is a wrapper around exec.LookPath for testability
+var lookPath = exec.LookPath
+
+// geteuid is a wrapper around os.Geteuid for testability
+var geteuid = os.Geteuid
+
+// completionPaths defines candidate completion directories for each shell
+var completionPaths = map[string][]string{
+	BASH: {
+		"/usr/share/bash-completion/completions",
+		"/usr/local/share/bash-completion/completions",
+		"/opt/homebrew/share/bash-completion/completions",
+		"/etc/bash_completion.d",
+		"/usr/local/etc/bash_completion.d",
+		"/opt/homebrew/etc/bash_completion.d",
+	},
+	ZSH: {
+		"/usr/share/zsh/site-functions",
+		"/usr/local/share/zsh/site-functions",
+		"/opt/homebrew/share/zsh/site-functions",
+	},
+	FISH: {
+		"/usr/share/fish/vendor_completions.d",
+		"/usr/local/share/fish/vendor_completions.d",
+		"/opt/homebrew/share/fish/vendor_completions.d",
+	},
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// Generate generates and writes completion files for all installed shells.
+// Optional fileExt arguments define file extensions accepted as positional
+// arguments and option values.
+func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string) error {
+	if geteuid() != 0 {
+		return ErrRootRequired
+	}
+
+	var errs errors.Errors
+
+	for _, shell := range []string{BASH, ZSH, FISH} {
+		_, err := lookPath(shell)
+
+		if err != nil {
+			continue
+		}
+
+		var code string
+
+		switch shell {
+		case BASH:
+			code = bash.GenerateWithOptions(info, opts, name, fileExt...)
+		case ZSH:
+			code = zsh.Generate(info, opts, name, fileExt...)
+		case FISH:
+			code = fish.GenerateWithOptions(info, opts, name, fileExt...)
+		}
+
+		err = writeCompletion(shell, name, code)
+
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+
+	return errs.Join()
+}
+
+// writeCompletion writes completion code to the first available shell directory
+func writeCompletion(shell, name, code string) error {
+	dir := getCompletionDir(shell)
+
+	if dir == "" {
+		return nil
+	}
+
+	fileName := name
+
+	switch shell {
+	case ZSH:
+		fileName = "_" + fileName
+	case FISH:
+		fileName = fileName + ".fish"
+	}
+
+	path := filepath.Join(dir, fileName)
+	err := os.WriteFile(path, []byte(code), 0644)
+
+	if err != nil {
+		return fmt.Errorf("can't write %s completion file: %w", shell, err)
+	}
+
+	return nil
+}
+
+// getCompletionDir returns first existing completion directory for shell
+func getCompletionDir(shell string) string {
+	for _, dir := range completionPaths[shell] {
+		info, err := os.Stat(dir)
+
+		if err == nil && info.IsDir() {
+			return dir
+		}
+	}
+
+	return ""
+}

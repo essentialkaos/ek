@@ -73,6 +73,7 @@ L + system/sensors
 * + timeutil
 * + tmp
 * + usage
+* + usage/completion
 * + usage/completion/bash
 * + usage/completion/fish
 * + usage/completion/zsh
