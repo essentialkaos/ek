@@ -32,8 +32,8 @@ function __fish_{{COMPNAME_SAFE}}_get_command
     set -e cmd[1]
   end
 
-  set -l commands {{COMMAND_NAMES}}
-  set -l arg_opts {{OPTION_ARG_TOKENS}}
+  set -l commands{{COMMAND_NAMES}}
+  set -l arg_opts{{OPTION_ARG_TOKENS}}
   set -l skip_next
   set -l end_opts
 
@@ -77,8 +77,8 @@ function __fish_{{COMPNAME_SAFE}}_get_arg_count
     set -e cmd[1]
   end
 
-  set -l commands {{COMMAND_NAMES}}
-  set -l arg_opts {{OPTION_ARG_TOKENS}}
+  set -l commands{{COMMAND_NAMES}}
+  set -l arg_opts{{OPTION_ARG_TOKENS}}
   set -l skip_next
   set -l end_opts
   set -l command_found
@@ -134,8 +134,8 @@ function __fish_{{COMPNAME_SAFE}}_using_command
 
   contains -- "$cmd" $argv
 end
-
-{{OPTION_USED_FUNC}}{{FILES_FUNC}}{{GLOBAL_OPTS}}
+{{HELPER_FUNCS}}
+{{GLOBAL_OPTS}}
 {{COMMANDS}}`
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -156,8 +156,7 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 
 	result = strings.ReplaceAll(result, "{{COMMAND_NAMES}}", genCommandNames(info))
 	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", genOptionArgTokens(info, opts))
-	result = strings.ReplaceAll(result, "{{OPTION_USED_FUNC}}", genOptionUsedFunc(opts))
-	result = strings.ReplaceAll(result, "{{FILES_FUNC}}", genFilesFunc(fileExt))
+	result = strings.ReplaceAll(result, "{{HELPER_FUNCS}}", genHelperFuncs(opts, fileExt))
 	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, opts, conflicts, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, opts, conflicts, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeComment(name))
@@ -195,7 +194,11 @@ func genOptionArgTokens(info *usage.Info, opts options.Map) string {
 		}
 	}
 
-	return strings.Join(tokens, " ")
+	if len(tokens) == 0 {
+		return ""
+	}
+
+	return " " + strings.Join(tokens, " ")
 }
 
 // optionRef holds short and long forms of option
@@ -456,8 +459,7 @@ func genOptionUsedFunc(opts options.Map) string {
 		return ""
 	}
 
-	return `
-function __fish_{{COMPNAME_SAFE}}_option_used
+	return `function __fish_{{COMPNAME_SAFE}}_option_used
   set -l end_opts
 
   for token in (commandline -opc)
@@ -478,8 +480,26 @@ function __fish_{{COMPNAME_SAFE}}_option_used
   end
 
   return 1
-end
-`
+end`
+}
+
+// genHelperFuncs generates helper functions for generated completion
+func genHelperFuncs(opts options.Map, fileExt []string) string {
+	var funcs []string
+
+	if fn := genOptionUsedFunc(opts); fn != "" {
+		funcs = append(funcs, fn)
+	}
+
+	if fn := genFilesFunc(fileExt); fn != "" {
+		funcs = append(funcs, fn)
+	}
+
+	if len(funcs) == 0 {
+		return ""
+	}
+
+	return "\n" + strings.Join(funcs, "\n\n") + "\n"
 }
 
 // getBoundOptions returns resolved and deduplicated options bound to command
@@ -510,7 +530,11 @@ func genCommandNames(info *usage.Info) string {
 		names = append(names, quoteFishString(cmd.Name))
 	}
 
-	return strings.Join(names, " ")
+	if len(names) == 0 {
+		return ""
+	}
+
+	return " " + strings.Join(names, " ")
 }
 
 // genFilePatterns returns quoted file patterns for given extensions
@@ -534,8 +558,7 @@ func genFilesFunc(fileExt []string) string {
 		return ""
 	}
 
-	filesFuncTemplate := `
-function __fish_{{COMPNAME_SAFE}}_files
+	filesFuncTemplate := `function __fish_{{COMPNAME_SAFE}}_files
   set -l comp (commandline -ct | string replace -r -- '^-[^=]*=' '')
   set -l files (complete -C "'' $comp")
   set -l patterns {{PATTERNS}}
@@ -553,8 +576,7 @@ function __fish_{{COMPNAME_SAFE}}_files
       end
     end
   end
-end
-`
+end`
 
 	return strings.ReplaceAll(filesFuncTemplate, "{{PATTERNS}}", strings.Join(patterns, " "))
 }

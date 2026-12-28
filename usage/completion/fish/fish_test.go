@@ -36,7 +36,7 @@ function __fish_test_get_command
   end
 
   set -l commands 'print' 'clean'
-  set -l arg_opts 
+  set -l arg_opts
   set -l skip_next
   set -l end_opts
 
@@ -81,7 +81,7 @@ function __fish_test_get_arg_count
   end
 
   set -l commands 'print' 'clean'
-  set -l arg_opts 
+  set -l arg_opts
   set -l skip_next
   set -l end_opts
   set -l command_found
@@ -160,8 +160,8 @@ function __fish_test_get_command
     set -e cmd[1]
   end
 
-  set -l commands 
-  set -l arg_opts 
+  set -l commands
+  set -l arg_opts
   set -l skip_next
   set -l end_opts
 
@@ -205,8 +205,8 @@ function __fish_test_get_arg_count
     set -e cmd[1]
   end
 
-  set -l commands 
-  set -l arg_opts 
+  set -l commands
+  set -l arg_opts
   set -l skip_next
   set -l end_opts
   set -l command_found
@@ -317,6 +317,8 @@ func (s *FishSuite) TestSyntax(c *C) {
 	scriptPath := filepath.Join(dir, "completion.fish")
 
 	for _, script := range scripts {
+		c.Assert(strings.Contains(script, "\n\n\n"), Equals, false)
+		c.Assert(strings.Contains(script, " \n"), Equals, false)
 		c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
 
 		cmd := exec.Command(fishBin, "--no-config", "-n", scriptPath)
