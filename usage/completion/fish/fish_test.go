@@ -453,7 +453,7 @@ func (s *FishSuite) TestShortOptions(c *C) {
 
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l alpha -s a -d 'Alpha'"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l no-color -o nc -d 'No color'"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l multi-arg -o xyz -r -F -d 'Multi arg'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l multi-arg -o xyz -r -f -a '(__fish_test_files file)' -d 'Multi arg'"), Equals, true)
 
 	c.Assert(getFishCompletion(c, info, "mycmd -"), DeepEquals,
 		[]string{"--alpha", "--multi-arg", "--no-color", "-a", "-nc", "-xyz"})
@@ -465,20 +465,23 @@ func (s *FishSuite) TestFileCompletion(c *C) {
 	c.Assert(hasRestArg([]string{"file", "?mode"}), Equals, false)
 	c.Assert(hasRestArg([]string{"file…"}), Equals, true)
 	c.Assert(hasRestArg([]string{"?files..."}), Equals, true)
+	c.Assert(cleanArgPlaceholder("file"), Equals, "file")
+	c.Assert(cleanArgPlaceholder("?file..."), Equals, "file")
+	c.Assert(cleanArgPlaceholder("file…"), Equals, "file")
 
 	info := usage.NewInfo("", "file")
 
 	data := Generate(info, "test")
 
 	c.Assert(strings.Contains(data, "complete -f -c test\n"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -c test -n '__fish_test_no_command; and test (__fish_test_get_arg_count) -lt 1' -F\n"), Equals, true)
-	c.Assert(strings.Contains(data, "function __fish_test_files"), Equals, false)
+	c.Assert(strings.Contains(data, "complete -c test -n '__fish_test_no_command; and test (__fish_test_get_arg_count) -eq 0' -f -a '(__fish_test_files file)'\n"), Equals, true)
+	c.Assert(strings.Contains(data, "function __fish_test_files"), Equals, true)
 
 	info = usage.NewInfo("", "file…")
 
 	data = Generate(info, "test")
 
-	c.Assert(strings.Contains(data, "complete -c test -n '__fish_test_no_command' -F\n"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -c test -n '__fish_test_no_command; and test (__fish_test_get_arg_count) -ge 0' -f -a '(__fish_test_files file)'\n"), Equals, true)
 
 	info = usage.NewInfo("", "file")
 
@@ -490,11 +493,11 @@ func (s *FishSuite) TestFileCompletion(c *C) {
 
 	c.Assert(strings.Contains(data, "function __fish_test_files"), Equals, true)
 	c.Assert(strings.Contains(data, "set -l patterns '*.txt' '*.go'"), Equals, true)
-	c.Assert(strings.Contains(Generate(info, "test", ""), "function __fish_test_files"), Equals, false)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l dir -s d -r -f -a '(__fish_test_files)' -d 'Directory'"), Equals, true)
-	c.Assert(strings.Contains(data, "using_command print; and test (__fish_test_get_arg_count) -lt 1"), Equals, true)
-	c.Assert(strings.Contains(data, "using_command read; and test (__fish_test_get_arg_count) -lt 1"), Equals, true)
-	c.Assert(strings.Contains(data, "-f -a '(__fish_test_files)'"), Equals, true)
+	c.Assert(strings.Contains(Generate(info, "test", ""), "set -l patterns\n"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l dir -s d -r -f -a '(__fish_test_files path)' -d 'Directory'"), Equals, true)
+	c.Assert(strings.Contains(data, "using_command print; and test (__fish_test_get_arg_count) -eq 0"), Equals, true)
+	c.Assert(strings.Contains(data, "using_command read; and test (__fish_test_get_arg_count) -eq 0"), Equals, true)
+	c.Assert(strings.Contains(data, "-f -a '(__fish_test_files file)'"), Equals, true)
 }
 
 func (s *FishSuite) TestRuntimeFileCompletion(c *C) {
@@ -597,7 +600,7 @@ func (s *FishSuite) TestOptionsMap(c *C) {
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --extra -x' -c test -l extra -s x -d 'Extra with arg'"), Equals, true)
 	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --string -s --dest; end' -c test -l string -s s -r -f -a '(__fish_test_files)' -d 'String'`), Equals, true)
 	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --mixed -M; end' -c test -l mixed -s M -f -a '(__fish_test_files)' -d 'Mixed'`), Equals, true)
-	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --dir -d; end' -c test -l dir -s d -f -a '(__fish_test_files)' -d 'Directory'`), Equals, true)
+	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --dir -d; end' -c test -l dir -s d -f -a '(__fish_test_files mode)' -d 'Directory'`), Equals, true)
 	c.Assert(strings.Contains(data, "set -l patterns '*.txt'"), Equals, true)
 }
 
@@ -725,10 +728,10 @@ func (s *FishSuite) TestOptionArgTokens(c *C) {
 	data := Generate(info, "test")
 
 	c.Assert(strings.Contains(data, "set -l arg_opts '--beta' '-b' '--beta2' '--option-long'"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta -s b -r -F -d 'Beta'"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta2 -s b -r -F -d 'Beta2'"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l option-long -r -F -d 'Long option'"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l output -s o -F -d 'Output'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta -s b -r -f -a '(__fish_test_files file)' -d 'Beta'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta2 -s b -r -f -a '(__fish_test_files file)' -d 'Beta2'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l option-long -r -f -a '(__fish_test_files file)' -d 'Long option'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l output -s o -f -a '(__fish_test_files mode)' -d 'Output'"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l no-color -s n -d 'No color'"), Equals, true)
 	c.Assert(quoteFishString("a'b\\c"), Equals, `'a\'b\\c'`)
 }
