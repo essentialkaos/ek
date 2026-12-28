@@ -89,11 +89,8 @@ func Generate(info *usage.Info, name string) string {
 	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", genOptionArgTokens(info))
 	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, name))
 	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, name))
-	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
-
-	nameSafe := strings.ReplaceAll(name, "-", "_")
-
-	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", nameSafe)
+	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeComment(name))
+	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", sanitizeIdentifier(name))
 
 	return result
 }
@@ -136,6 +133,98 @@ func quoteFishString(s string) string {
 	s = strings.ReplaceAll(s, `'`, `\'`)
 
 	return "'" + s + "'"
+}
+
+// quoteFishArg returns fish argument quoted only if needed
+func quoteFishArg(s string) string {
+	if isFishWordSafeString(s) {
+		return s
+	}
+
+	return quoteFishString(s)
+}
+
+// escapeFishWord escapes string for use as fish word or completion candidate
+func escapeFishWord(s string) string {
+	var result strings.Builder
+
+	for _, r := range s {
+		if !isFishWordSafe(r) {
+			result.WriteRune('\\')
+		}
+
+		result.WriteRune(r)
+	}
+
+	return result.String()
+}
+
+// isFishWordSafeString returns true if string does not need escaping
+func isFishWordSafeString(s string) bool {
+	if s == "" {
+		return false
+	}
+
+	for _, r := range s {
+		if !isFishWordSafe(r) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isFishWordSafe returns true if rune is safe in unquoted fish word
+func isFishWordSafe(r rune) bool {
+	switch {
+	case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		return true
+	case strings.ContainsRune("_-./:+@%,", r):
+		return true
+	default:
+		return false
+	}
+}
+
+// sanitizeIdentifier replaces characters invalid in fish function name
+func sanitizeIdentifier(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z',
+			r >= '0' && r <= '9', r == '_':
+			return r
+		default:
+			return '_'
+		}
+	}, s)
+}
+
+// sanitizeComment replaces line breaks to avoid code injection in comments
+func sanitizeComment(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' {
+			return ' '
+		}
+
+		return r
+	}, s)
+}
+
+// cleanDescription removes formatting tags and control characters
+func cleanDescription(s string) string {
+	s = fmtc.Clean(s)
+
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == '\t' {
+			return ' '
+		}
+
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+
+		return r
+	}, s)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -200,20 +289,21 @@ func genCommandsCompletion(info *usage.Info, name string) string {
 func genOptionCompletion(opt *usage.Option, name, cmd string) string {
 	var buf bytes.Buffer
 
-	if cmd == "" {
-		buf.WriteString("complete -f -n '__fish_{{COMPNAME_SAFE}}_no_command' ")
-	} else {
-		fmt.Fprintf(&buf, "complete -f -n '__fish_{{COMPNAME_SAFE}}_using_command %s' ", cmd)
+	condition := "__fish_{{COMPNAME_SAFE}}_no_command"
+
+	if cmd != "" {
+		condition = "__fish_{{COMPNAME_SAFE}}_using_command " + escapeFishWord(cmd)
 	}
 
-	fmt.Fprintf(&buf, "-c %s ", name)
-	fmt.Fprintf(&buf, "-l %s ", opt.Long)
+	fmt.Fprintf(&buf, "complete -f -n %s ", quoteFishString(condition))
+	fmt.Fprintf(&buf, "-c %s ", quoteFishArg(name))
+	fmt.Fprintf(&buf, "-l %s ", quoteFishArg(opt.Long))
 
 	if opt.Short != "" {
-		fmt.Fprintf(&buf, "-s %s ", opt.Short)
+		fmt.Fprintf(&buf, "-s %s ", quoteFishArg(opt.Short))
 	}
 
-	fmt.Fprintf(&buf, "-d '%s'\n", fmtc.Clean(opt.Desc))
+	fmt.Fprintf(&buf, "-d %s\n", quoteFishString(cleanDescription(opt.Desc)))
 
 	return buf.String()
 }
@@ -222,11 +312,10 @@ func genOptionCompletion(opt *usage.Option, name, cmd string) string {
 func genCommandCompletion(cmd *usage.Command, name string) string {
 	var buf bytes.Buffer
 
-	buf.WriteString("complete -f -n '__fish_{{COMPNAME_SAFE}}_no_command' ")
-
-	fmt.Fprintf(&buf, "-c %s ", name)
-	fmt.Fprintf(&buf, "-a '%s' ", cmd.Name)
-	fmt.Fprintf(&buf, "-d '%s'\n", fmtc.Clean(cmd.Desc))
+	fmt.Fprintf(&buf, "complete -f -n %s ", quoteFishString("__fish_{{COMPNAME_SAFE}}_no_command"))
+	fmt.Fprintf(&buf, "-c %s ", quoteFishArg(name))
+	fmt.Fprintf(&buf, "-a %s ", quoteFishString(escapeFishWord(cmd.Name)))
+	fmt.Fprintf(&buf, "-d %s\n", quoteFishString(cleanDescription(cmd.Desc)))
 
 	return buf.String()
 }

@@ -177,6 +177,50 @@ func (s *FishSuite) TestGenerator(c *C) {
 	c.Assert(data, Equals, _RESULT2)
 }
 
+func (s *FishSuite) TestEscaping(c *C) {
+	c.Assert(sanitizeIdentifier("my-App.v1_x"), Equals, "my_App_v1_x")
+	c.Assert(sanitizeComment("a\nb\rc"), Equals, "a b c")
+	c.Assert(cleanDescription("A {*b}bold{!}\nnext"), Equals, "A bold next")
+	c.Assert(cleanDescription("a\tb\rc\x01d"), Equals, "a b cd")
+	c.Assert(quoteFishArg("test"), Equals, "test")
+	c.Assert(quoteFishArg(""), Equals, "''")
+	c.Assert(quoteFishArg("a b"), Equals, "'a b'")
+	c.Assert(escapeFishWord("print"), Equals, "print")
+	c.Assert(escapeFishWord("sp ace"), Equals, `sp\ ace`)
+	c.Assert(escapeFishWord("a$(id)'b"), Equals, `a\$\(id\)\'b`)
+
+	info := usage.NewInfo("")
+
+	info.AddCommand("run'me", "Run command")
+	info.AddCommand("sp ace", "Space\ncommand")
+	info.AddOption("o:out$(x)", "User's output\nnext", "file")
+	info.BoundOptions("sp ace", "o:out$(x)")
+
+	data := Generate(info, "my-app$(id)")
+
+	c.Assert(strings.Contains(data, "function __fish_my_app__id__get_command"), Equals, true)
+	c.Assert(strings.Contains(data, `-c 'my-app$(id)'`), Equals, true)
+	c.Assert(strings.Contains(data, `-l 'out$(x)'`), Equals, true)
+	c.Assert(strings.Contains(data, `-d 'User\'s output next'`), Equals, true)
+	c.Assert(strings.Contains(data, `-a 'run\\\'me'`), Equals, true)
+	c.Assert(strings.Contains(data, `-a 'sp\\ ace'`), Equals, true)
+	c.Assert(strings.Contains(data, `-n '__fish_my_app__id__using_command sp\\ ace'`), Equals, true)
+	c.Assert(strings.Contains(data, "# Completion for my-app$(id)\n"), Equals, true)
+}
+
+func (s *FishSuite) TestRuntimeSpecialCharacters(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("sp ace", "Space command")
+	info.AddCommand("run'me", "Quote command")
+	info.AddOption("o:out$(x)", "User's output\nnext", "file")
+
+	c.Assert(getFishCompletion(c, info, "mycmd "), DeepEquals,
+		[]string{"run'me", "sp ace"})
+	c.Assert(getFishCompletion(c, info, "mycmd --out"), DeepEquals,
+		[]string{"--out$(x)"})
+}
+
 func (s *FishSuite) TestOptionArgTokens(c *C) {
 	info := usage.NewInfo("")
 
