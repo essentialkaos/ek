@@ -221,6 +221,25 @@ func (s *FishSuite) TestRuntimeSpecialCharacters(c *C) {
 		[]string{"--out$(x)"})
 }
 
+func (s *FishSuite) TestShortOptions(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("a:alpha", "Alpha")
+	info.AddOption("nc:no-color", "No color")
+	info.AddOption("xyz:multi-arg", "Multi arg", "file")
+
+	data := Generate(info, "test")
+
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l alpha -s a -d 'Alpha'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l no-color -o nc -d 'No color'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l multi-arg -o xyz -r -d 'Multi arg'"), Equals, true)
+
+	c.Assert(getFishCompletion(c, info, "mycmd -"), DeepEquals,
+		[]string{"--alpha", "--multi-arg", "--no-color", "-a", "-nc", "-xyz"})
+	c.Assert(getFishCompletion(c, info, "mycmd -n"), DeepEquals,
+		[]string{"-nc"})
+}
+
 func (s *FishSuite) TestOptionArgTokens(c *C) {
 	info := usage.NewInfo("")
 

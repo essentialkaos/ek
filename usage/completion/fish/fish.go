@@ -309,7 +309,11 @@ func genOptionCompletion(opt *usage.Option, name, cmd string) string {
 	fmt.Fprintf(&buf, "-l %s ", quoteFishArg(opt.Long))
 
 	if opt.Short != "" {
-		fmt.Fprintf(&buf, "-s %s ", quoteFishArg(opt.Short))
+		if len(opt.Short) == 1 {
+			fmt.Fprintf(&buf, "-s %s ", quoteFishArg(opt.Short))
+		} else {
+			fmt.Fprintf(&buf, "-o %s ", quoteFishArg(opt.Short))
+		}
 	}
 
 	if hasArg && !isOptionalArg {
