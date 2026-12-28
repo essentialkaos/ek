@@ -372,6 +372,73 @@ func (s *FishSuite) TestRuntimeOptionalAndTypes(c *C) {
 	c.Assert(slices.Contains(res, "c.TXT"), Equals, true)
 }
 
+func (s *FishSuite) TestRuntimeEndOfOptions(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("clean", "Clean command", "file")
+	info.AddOption("a:alpha", "Alpha")
+
+	res := getFishCompletion(c, info, "mycmd -- clean a", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+
+	res = getFishCompletion(c, info, "mycmd -- clean a ", "txt")
+	c.Assert(res, HasLen, 0)
+
+	res = getFishCompletion(c, info, "mycmd clean -- a", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+
+	res = getFishCompletion(c, info, "mycmd -- -", "txt")
+	c.Assert(res, HasLen, 0)
+
+	res = getFishCompletion(c, info, "mycmd -- --alpha -", "txt")
+	c.Assert(res, HasLen, 0)
+
+	info = usage.NewInfo("", "file")
+
+	res = getFishCompletion(c, info, "mycmd -- ", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+	c.Assert(slices.Contains(res, "c.TXT"), Equals, true)
+	c.Assert(slices.Contains(res, "sub/"), Equals, true)
+
+	res = getFishCompletion(c, info, "mycmd -- a", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+
+	res = getFishCompletion(c, info, "mycmd -- a ", "txt")
+	c.Assert(res, HasLen, 0)
+}
+
+func (s *FishSuite) TestRuntimeOptionUsedEndOfOptions(c *C) {
+	if runtime.GOOS == "windows" {
+		c.Skip("Fish runtime tests are not supported on Windows")
+	}
+
+	fishBin, err := exec.LookPath("fish")
+	if err != nil {
+		c.Skip("Fish is not available: " + err.Error())
+	}
+
+	info := usage.NewInfo("")
+
+	info.AddOption("a:alpha", "Alpha")
+
+	opts := options.Map{
+		"a:alpha": {Type: options.BOOL},
+	}
+
+	script := GenerateWithOptions(info, opts, "mycmd")
+	script += "\ncomplete -f -c mycmd -n 'not __fish_mycmd_option_used --alpha' -a 'probe'\n"
+
+	dir := c.MkDir()
+	scriptPath := filepath.Join(dir, "completion.fish")
+	c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
+
+	cmd := exec.Command(fishBin, "--no-config", "-c", "source $argv[1]; complete -C $argv[2]", scriptPath, "mycmd -- --alpha ")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	c.Assert(err, IsNil, Commentf("Fish output:\n%s", out))
+	c.Assert(strings.Contains(string(out), "probe"), Equals, true)
+}
+
 func (s *FishSuite) TestRuntimeOptionUsedEquals(c *C) {
 	info := usage.NewInfo("")
 
