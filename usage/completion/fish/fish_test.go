@@ -12,10 +12,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/essentialkaos/ek/v14/options"
 	"github.com/essentialkaos/ek/v14/usage"
 
 	. "github.com/essentialkaos/check"
@@ -427,6 +429,158 @@ func (s *FishSuite) TestRuntimeFileCompletion(c *C) {
 		[]string{"a.txt"})
 }
 
+func (s *FishSuite) TestOptionsMap(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("h:help", "Help")
+	info.AddOption("a:alpha", "Alpha")
+	info.AddOption("b:beta", "Beta")
+	info.AddOption("m:mode", "Mode")
+	info.AddOption("x:extra", "Extra with arg", "arg")
+	info.AddOption("s:string", "String")
+	info.AddOption("M:mixed", "Mixed")
+	info.AddOption("d:dir", "Directory", "?mode")
+
+	opts := options.Map{
+		"h:help":   {Type: options.BOOL, Alias: "u:usage about"},
+		"a:alpha":  {Type: options.BOOL, Alias: "e:extra-opt", Conflicts: "b:beta"},
+		"b:beta":   {Type: options.BOOL},
+		"m:mode":   {Type: options.BOOL, Mergeable: true},
+		"x:extra":  {Type: options.BOOL},
+		"s:string": {Type: options.STRING, Alias: "dest"},
+		"M:mixed":  {Type: options.MIXED},
+		"d:dir":    {Type: options.STRING},
+	}
+
+	data := GenerateWithOptions(info, opts, "test", "txt")
+
+	c.Assert(strings.Contains(data, "function __fish_test_option_used"), Equals, true)
+	c.Assert(strings.Contains(data, "set -l arg_opts '--string' '-s' '--dest'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --help -h --usage -u --about' -c test -l help -s h -d 'Help'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --help -h --usage -u --about' -c test -l usage -s u -d 'Help'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --help -h --usage -u --about' -c test -l about -d 'Help'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --alpha -a --extra-opt -e --beta -b' -c test -l alpha -s a -d 'Alpha'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --beta -b --alpha -a --extra-opt -e' -c test -l beta -s b -d 'Beta'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l mode -s m -d 'Mode'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --extra -x' -c test -l extra -s x -d 'Extra with arg'"), Equals, true)
+	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --string -s --dest; end' -c test -l string -s s -r -f -a '(__fish_test_files)' -d 'String'`), Equals, true)
+	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --mixed -M; end' -c test -l mixed -s M -f -a '(__fish_test_files)' -d 'Mixed'`), Equals, true)
+	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --dir -d; end' -c test -l dir -s d -f -a '(__fish_test_files)' -d 'Directory'`), Equals, true)
+	c.Assert(strings.Contains(data, "set -l patterns '*.txt'"), Equals, true)
+}
+
+func (s *FishSuite) TestRuntimeOptionsMap(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("h:help", "Help")
+	info.AddOption("a:alpha", "Alpha")
+	info.AddOption("b:beta", "Beta")
+	info.AddOption("g:gamma", "Gamma")
+	info.AddOption("m:mode", "Mode")
+	info.AddOption("s:string", "String")
+	info.AddOption("x:extra", "Extra", "arg")
+
+	opts := options.Map{
+		"h:help":   {Type: options.BOOL, Alias: "u:usage about"},
+		"a:alpha":  {Type: options.BOOL, Alias: "e:extra-opt", Conflicts: "b:beta"},
+		"b:beta":   {Type: options.BOOL},
+		"g:gamma":  {Type: options.BOOL},
+		"m:mode":   {Type: options.BOOL, Mergeable: true},
+		"s:string": {Type: options.STRING, Alias: "dest"},
+		"x:extra":  {Type: options.BOOL},
+	}
+
+	res := getFishCompletionWithOptions(c, info, opts, "mycmd --us")
+	c.Assert(slices.Contains(res, "--usage"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --ab")
+	c.Assert(slices.Contains(res, "--about"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --alpha -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, false)
+	c.Assert(slices.Contains(res, "--extra-opt"), Equals, false)
+	c.Assert(slices.Contains(res, "--beta"), Equals, false)
+	c.Assert(slices.Contains(res, "-b"), Equals, false)
+	c.Assert(slices.Contains(res, "--gamma"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd -e -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, false)
+	c.Assert(slices.Contains(res, "--beta"), Equals, false)
+	c.Assert(slices.Contains(res, "--extra-opt"), Equals, false)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --beta -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, false)
+	c.Assert(slices.Contains(res, "--extra-opt"), Equals, false)
+	c.Assert(slices.Contains(res, "-e"), Equals, false)
+	c.Assert(slices.Contains(res, "--beta"), Equals, false)
+	c.Assert(slices.Contains(res, "--gamma"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --mode -")
+	c.Assert(slices.Contains(res, "--mode"), Equals, true)
+	c.Assert(slices.Contains(res, "-m"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --string a", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+}
+
+func (s *FishSuite) TestOptionsMapEdges(c *C) {
+	c.Assert(getOptionFullName(&usage.Option{Long: "foo"}), Equals, "foo")
+	c.Assert(dedupeOptionRefs([]optionRef{
+		{long: "alpha", short: "a"},
+		{long: "alpha", short: "a"},
+	}), DeepEquals, []optionRef{{long: "alpha", short: "a"}})
+	c.Assert(optionRefTokens([]optionRef{
+		{long: "a"},
+		{long: "a", short: "a"},
+		{long: "a", short: "a"},
+	}), DeepEquals, []string{"--a", "-a"})
+	c.Assert(parseOptionList([]string{"x"}), DeepEquals, []string{"x"})
+
+	conflicts := getConflictMap(options.Map{
+		"":        {Conflicts: "missing"},
+		"a:alpha": {Conflicts: []string{"a:alpha", "b:beta", "b:beta", "missing", ""}, Alias: "x:extra x:extra"},
+		"b:beta":  nil,
+		"c:gamma": {Conflicts: "a:alpha"},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "beta", short: "b"},
+		{long: "gamma", short: "c"},
+		{long: "missing"},
+	})
+	c.Assert(conflicts["beta"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
+	c.Assert(conflicts["missing"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
+	c.Assert(conflicts["gamma"], DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "extra", short: "x"},
+	})
+
+	conflicts = getConflictMap(options.Map{
+		"a:alpha": {Conflicts: "b:beta"},
+		"b:beta":  {Alias: "x:alpha"},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "beta", short: "b"},
+	})
+
+	opt := &usage.Option{Long: "alpha", Short: "a"}
+
+	c.Assert(genOptionCondition(opt, &options.V{Type: options.BOOL}, nil, "", false), Equals,
+		"__fish_{{COMPNAME_SAFE}}_no_command; and not __fish_{{COMPNAME_SAFE}}_option_used --alpha -a")
+	c.Assert(genOptionCondition(opt, &options.V{Type: options.BOOL}, map[string][]optionRef{
+		"alpha": {{long: "alpha", short: "a"}},
+	}, "clean", false), Equals,
+		"__fish_{{COMPNAME_SAFE}}_using_command clean; and not __fish_{{COMPNAME_SAFE}}_option_used --alpha -a")
+	c.Assert(genOptionCompletion(&usage.Option{Short: "a"}, nil, nil, "test", "", nil), Equals, "")
+}
+
 func (s *FishSuite) TestOptionArgTokens(c *C) {
 	info := usage.NewInfo("")
 
@@ -469,6 +623,12 @@ func (s *FishSuite) TestCommandDetection(c *C) {
 // getFishCompletion sources generated fish completion and returns
 // candidates for given command line
 func getFishCompletion(c *C, info *usage.Info, line string, fileExt ...string) []string {
+	return getFishCompletionWithOptions(c, info, nil, line, fileExt...)
+}
+
+// getFishCompletionWithOptions sources generated fish completion with options
+// map and returns candidates for given command line
+func getFishCompletionWithOptions(c *C, info *usage.Info, opts options.Map, line string, fileExt ...string) []string {
 	if runtime.GOOS == "windows" {
 		c.Skip("Fish runtime tests are not supported on Windows")
 	}
@@ -487,7 +647,7 @@ func getFishCompletion(c *C, info *usage.Info, line string, fileExt ...string) [
 	c.Assert(os.Mkdir(filepath.Join(workDir, "sub"), 0755), IsNil)
 
 	scriptPath := filepath.Join(dir, "completion.fish")
-	script := Generate(info, "mycmd", fileExt...)
+	script := GenerateWithOptions(info, opts, "mycmd", fileExt...)
 	c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
 
 	cmd := exec.Command(fishBin, "--no-config", "-c", "source $argv[1]; complete -C $argv[2]", scriptPath, line)
