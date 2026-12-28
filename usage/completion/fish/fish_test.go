@@ -8,6 +8,12 @@ package fish
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/essentialkaos/ek/v14/usage"
@@ -20,22 +26,59 @@ import (
 const _RESULT1 = `# Completion for test
 # This completion is automatically generated
 
-function __fish_test_no_command
-  set cmd (commandline -opc)
-  if [ (count $cmd) -eq 1 ]
+function __fish_test_get_command
+  set -l cmd (commandline -opc)
+
+  if test (count $cmd) -gt 0
+    set -e cmd[1]
+  end
+
+  set -l arg_opts 
+  set -l skip_next
+  set -l end_opts
+
+  for token in $cmd
+    if test -n "$skip_next"
+      set -e skip_next
+      continue
+    end
+
+    if test -z "$end_opts"
+      if test "$token" = "--"
+        set end_opts "true"
+        continue
+      end
+
+      if string match -q -- '-*' "$token"
+        if not string match -q -- '*=*' "$token"
+          if contains -- "$token" $arg_opts
+            set skip_next "true"
+          end
+        end
+        continue
+      end
+    end
+
+    printf '%s\n' "$token"
     return 0
   end
+
   return 1
 end
 
+function __fish_test_no_command
+  set -l cmd (__fish_test_get_command)
+  test -z "$cmd"
+end
+
 function __fish_test_using_command
-  set cmd (commandline -opc)
-  if [ (count $cmd) -gt 1 ]
-    if [ $argv[1] = $cmd[2] ]
-      return 0
-    end
+  set -l cmd (__fish_test_get_command)
+
+  if test -z "$cmd"
+    return 1
   end
-  return 1
+
+  contains -- "$cmd" $argv
 end
 
 complete -f -n '__fish_test_no_command' -c test -l option-aaa -s a -d 'Test option A'
@@ -54,22 +97,59 @@ complete -f -n '__fish_test_using_command clean' -c test -l option-eee -s d -d '
 const _RESULT2 = `# Completion for test
 # This completion is automatically generated
 
-function __fish_test_no_command
-  set cmd (commandline -opc)
-  if [ (count $cmd) -eq 1 ]
+function __fish_test_get_command
+  set -l cmd (commandline -opc)
+
+  if test (count $cmd) -gt 0
+    set -e cmd[1]
+  end
+
+  set -l arg_opts 
+  set -l skip_next
+  set -l end_opts
+
+  for token in $cmd
+    if test -n "$skip_next"
+      set -e skip_next
+      continue
+    end
+
+    if test -z "$end_opts"
+      if test "$token" = "--"
+        set end_opts "true"
+        continue
+      end
+
+      if string match -q -- '-*' "$token"
+        if not string match -q -- '*=*' "$token"
+          if contains -- "$token" $arg_opts
+            set skip_next "true"
+          end
+        end
+        continue
+      end
+    end
+
+    printf '%s\n' "$token"
     return 0
   end
+
   return 1
 end
 
+function __fish_test_no_command
+  set -l cmd (__fish_test_get_command)
+  test -z "$cmd"
+end
+
 function __fish_test_using_command
-  set cmd (commandline -opc)
-  if [ (count $cmd) -gt 1 ]
-    if [ $argv[1] = $cmd[2] ]
-      return 0
-    end
+  set -l cmd (__fish_test_get_command)
+
+  if test -z "$cmd"
+    return 1
   end
-  return 1
+
+  contains -- "$cmd" $argv
 end
 
 
@@ -95,6 +175,82 @@ func (s *FishSuite) TestGenerator(c *C) {
 	data = Generate(usage.NewInfo(""), "test")
 
 	c.Assert(data, Equals, _RESULT2)
+}
+
+func (s *FishSuite) TestOptionArgTokens(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("b:beta", "Beta", "file")
+	info.AddOption("b:beta2", "Beta2", "file")
+	info.AddOption("option-long", "Long option", "file")
+	info.AddOption("o:output", "Output", "?mode")
+	info.AddOption("n:no-color", "No color")
+
+	data := Generate(info, "test")
+
+	c.Assert(strings.Contains(data, "set -l arg_opts '--beta' '-b' '--beta2' '--option-long'"), Equals, true)
+	c.Assert(quoteFishString("a'b\\c"), Equals, `'a\'b\\c'`)
+}
+
+func (s *FishSuite) TestCommandDetection(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("print", "Print command")
+	info.AddCommand("clean", "Clean command")
+	info.AddOption("a:alpha", "Alpha option")
+	info.AddOption("b:beta", "Beta option", "value")
+	info.AddOption("d:delta", "Delta option")
+	info.BoundOptions("clean", "d:delta")
+
+	c.Assert(getFishCompletion(c, info, "mycmd "), DeepEquals, []string{"clean", "print"})
+	c.Assert(getFishCompletion(c, info, "mycmd --alpha cl"), DeepEquals, []string{"clean"})
+	c.Assert(getFishCompletion(c, info, "mycmd --alpha clean -"), DeepEquals, []string{"--delta", "-d"})
+	c.Assert(getFishCompletion(c, info, "mycmd --beta value clean -"), DeepEquals, []string{"--delta", "-d"})
+	c.Assert(getFishCompletion(c, info, "mycmd --beta=value clean -"), DeepEquals, []string{"--delta", "-d"})
+	c.Assert(getFishCompletion(c, info, "mycmd --beta value -"), DeepEquals, []string{"--alpha", "--beta", "-a", "-b"})
+	c.Assert(getFishCompletion(c, info, "mycmd -- cl"), DeepEquals, []string{"clean"})
+}
+
+// getFishCompletion sources generated fish completion and returns
+// candidates for given command line
+func getFishCompletion(c *C, info *usage.Info, line string) []string {
+	if runtime.GOOS == "windows" {
+		c.Skip("Fish runtime tests are not supported on Windows")
+	}
+
+	fishBin, err := exec.LookPath("fish")
+	if err != nil {
+		c.Skip("Fish is not available: " + err.Error())
+	}
+
+	dir := c.MkDir()
+	workDir := filepath.Join(dir, "work")
+	c.Assert(os.Mkdir(workDir, 0755), IsNil)
+
+	scriptPath := filepath.Join(dir, "completion.fish")
+	script := Generate(info, "mycmd")
+	c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
+
+	cmd := exec.Command(fishBin, "--no-config", "-c", "source $argv[1]; complete -C $argv[2]", scriptPath, line)
+	cmd.Dir = workDir
+	cmd.Env = append(os.Environ(), "TERM=dumb")
+
+	out, err := cmd.CombinedOutput()
+	c.Assert(err, IsNil, Commentf("Fish output:\n%s", out))
+
+	var result []string
+
+	for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
+		if line == "" {
+			continue
+		}
+
+		result = append(result, strings.SplitN(line, "\t", 2)[0])
+	}
+
+	sort.Strings(result)
+
+	return result
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

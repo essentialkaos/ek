@@ -22,22 +22,59 @@ import (
 const _FISH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
-function __fish_{{COMPNAME_SAFE}}_no_command
-  set cmd (commandline -opc)
-  if [ (count $cmd) -eq 1 ]
+function __fish_{{COMPNAME_SAFE}}_get_command
+  set -l cmd (commandline -opc)
+
+  if test (count $cmd) -gt 0
+    set -e cmd[1]
+  end
+
+  set -l arg_opts {{OPTION_ARG_TOKENS}}
+  set -l skip_next
+  set -l end_opts
+
+  for token in $cmd
+    if test -n "$skip_next"
+      set -e skip_next
+      continue
+    end
+
+    if test -z "$end_opts"
+      if test "$token" = "--"
+        set end_opts "true"
+        continue
+      end
+
+      if string match -q -- '-*' "$token"
+        if not string match -q -- '*=*' "$token"
+          if contains -- "$token" $arg_opts
+            set skip_next "true"
+          end
+        end
+        continue
+      end
+    end
+
+    printf '%s\n' "$token"
     return 0
   end
+
   return 1
 end
 
+function __fish_{{COMPNAME_SAFE}}_no_command
+  set -l cmd (__fish_{{COMPNAME_SAFE}}_get_command)
+  test -z "$cmd"
+end
+
 function __fish_{{COMPNAME_SAFE}}_using_command
-  set cmd (commandline -opc)
-  if [ (count $cmd) -gt 1 ]
-    if [ $argv[1] = $cmd[2] ]
-      return 0
-    end
+  set -l cmd (__fish_{{COMPNAME_SAFE}}_get_command)
+
+  if test -z "$cmd"
+    return 1
   end
-  return 1
+
+  contains -- "$cmd" $argv
 end
 
 {{GLOBAL_OPTS}}
@@ -49,6 +86,7 @@ end
 func Generate(info *usage.Info, name string) string {
 	result := _FISH_TEMPLATE
 
+	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", genOptionArgTokens(info))
 	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, name))
 	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, name))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", name)
@@ -58,6 +96,46 @@ func Generate(info *usage.Info, name string) string {
 	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", nameSafe)
 
 	return result
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// genOptionArgTokens returns quoted option tokens requiring argument
+func genOptionArgTokens(info *usage.Info) string {
+	var tokens []string
+
+	seen := make(map[string]bool)
+
+	add := func(token string) {
+		if seen[token] {
+			return
+		}
+
+		seen[token] = true
+		tokens = append(tokens, quoteFishString(token))
+	}
+
+	for _, opt := range info.Options {
+		if opt.Arg == "" || strings.HasPrefix(opt.Arg, "?") {
+			continue
+		}
+
+		add("--" + opt.Long)
+
+		if opt.Short != "" {
+			add("-" + opt.Short)
+		}
+	}
+
+	return strings.Join(tokens, " ")
+}
+
+// quoteFishString returns a single-quoted fish string
+func quoteFishString(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `'`, `\'`)
+
+	return "'" + s + "'"
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
