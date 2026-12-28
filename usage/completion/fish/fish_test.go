@@ -439,6 +439,42 @@ func (s *FishSuite) TestRuntimeOptionUsedEndOfOptions(c *C) {
 	c.Assert(strings.Contains(string(out), "probe"), Equals, true)
 }
 
+func (s *FishSuite) TestRuntimeOptionUsedOptionValue(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("s:string", "String")
+	info.AddOption("a:alpha", "Alpha")
+	info.AddOption("b:beta", "Beta")
+
+	opts := options.Map{
+		"s:string": {Type: options.STRING, Alias: "dest"},
+		"a:alpha":  {Type: options.BOOL, Conflicts: "b:beta"},
+		"b:beta":   {Type: options.BOOL},
+	}
+
+	res := getFishCompletionWithOptions(c, info, opts, "mycmd --string --beta -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, true)
+	c.Assert(slices.Contains(res, "--beta"), Equals, true)
+	c.Assert(slices.Contains(res, "--string"), Equals, false)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dest --beta -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, true)
+	c.Assert(slices.Contains(res, "--beta"), Equals, true)
+	c.Assert(slices.Contains(res, "--string"), Equals, false)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --string --alpha -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, true)
+	c.Assert(slices.Contains(res, "--beta"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --string=--beta -")
+	c.Assert(slices.Contains(res, "--alpha"), Equals, true)
+	c.Assert(slices.Contains(res, "--beta"), Equals, true)
+	c.Assert(slices.Contains(res, "--string"), Equals, false)
+
+	data := GenerateWithOptions(info, opts, "test")
+	c.Assert(strings.Count(data, "set -l arg_opts '--string' '-s' '--dest'"), Equals, 3)
+}
+
 func (s *FishSuite) TestRuntimeOptionUsedEquals(c *C) {
 	info := usage.NewInfo("")
 

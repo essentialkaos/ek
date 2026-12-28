@@ -153,10 +153,11 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileExt ...string) string {
 	result := _FISH_TEMPLATE
 	conflicts := getConflictMap(opts)
+	argTokens := genOptionArgTokens(info, opts)
 
 	result = strings.ReplaceAll(result, "{{COMMAND_NAMES}}", genCommandNames(info))
-	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", genOptionArgTokens(info, opts))
-	result = strings.ReplaceAll(result, "{{HELPER_FUNCS}}", genHelperFuncs(opts, fileExt, needsFilesHelper(info, opts, fileExt)))
+	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", argTokens)
+	result = strings.ReplaceAll(result, "{{HELPER_FUNCS}}", genHelperFuncs(opts, argTokens, fileExt, needsFilesHelper(info, opts, fileExt)))
 	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, opts, conflicts, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, opts, conflicts, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeComment(name))
@@ -454,15 +455,22 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 }
 
 // genOptionUsedFunc generates helper to check used options
-func genOptionUsedFunc(opts options.Map) string {
+func genOptionUsedFunc(opts options.Map, argTokens string) string {
 	if len(opts) == 0 {
 		return ""
 	}
 
-	return `function __fish_{{COMPNAME_SAFE}}_option_used
+	optionUsedFuncTemplate := `function __fish_{{COMPNAME_SAFE}}_option_used
+  set -l arg_opts{{ARG_OPTIONS}}
+  set -l skip_next
   set -l end_opts
 
   for token in (commandline -opc)
+    if test -n "$skip_next"
+      set -e skip_next
+      continue
+    end
+
     if test -z "$end_opts"
       if test "$token" = "--"
         set end_opts "true"
@@ -475,19 +483,27 @@ func genOptionUsedFunc(opts options.Map) string {
         if contains -- "$name" $argv
           return 0
         end
+
+        if not string match -q -- '*=*' "$token"
+          if contains -- "$token" $arg_opts
+            set skip_next "true"
+          end
+        end
       end
     end
   end
 
   return 1
 end`
+
+	return strings.ReplaceAll(optionUsedFuncTemplate, "{{ARG_OPTIONS}}", argTokens)
 }
 
 // genHelperFuncs generates helper functions for generated completion
-func genHelperFuncs(opts options.Map, fileExt []string, needFiles bool) string {
+func genHelperFuncs(opts options.Map, argTokens string, fileExt []string, needFiles bool) string {
 	var funcs []string
 
-	if fn := genOptionUsedFunc(opts); fn != "" {
+	if fn := genOptionUsedFunc(opts, argTokens); fn != "" {
 		funcs = append(funcs, fn)
 	}
 
