@@ -482,6 +482,26 @@ end
 `
 }
 
+// getBoundOptions returns resolved and deduplicated options bound to command
+func getBoundOptions(cmd *usage.Command, info *usage.Info) []*usage.Option {
+	var result []*usage.Option
+
+	seen := make(map[string]bool)
+
+	for _, optName := range cmd.BoundOptions {
+		opt := info.GetOption(optName)
+
+		if opt == nil || seen[opt.Long] {
+			continue
+		}
+
+		seen[opt.Long] = true
+		result = append(result, opt)
+	}
+
+	return result
+}
+
 // genCommandNames returns quoted names of supported commands
 func genCommandNames(info *usage.Info) string {
 	var names []string
@@ -692,8 +712,8 @@ func genGlobalOptionCompletion(info *usage.Info, opts options.Map, conflicts map
 	nonGlobalOptions := make(map[string]bool)
 
 	for _, cmd := range info.Commands {
-		for _, opt := range cmd.BoundOptions {
-			nonGlobalOptions[opt] = true
+		for _, opt := range getBoundOptions(cmd, info) {
+			nonGlobalOptions[opt.Long] = true
 		}
 	}
 
@@ -718,10 +738,12 @@ func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[str
 		return ""
 	}
 
-	var buf bytes.Buffer
+	var blocks []string
 
 	for _, cmd := range info.Commands {
-		buf.WriteString(genCommandCompletion(cmd, name))
+		var block strings.Builder
+
+		block.WriteString(genCommandCompletion(cmd, name))
 
 		args := cmd.Args
 
@@ -729,25 +751,18 @@ func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[str
 			args = info.Args
 		}
 
-		for _, optName := range cmd.BoundOptions {
-			opt := info.GetOption(optName)
-
-			if opt == nil {
-				buf.WriteRune('\n')
-				continue
-			}
-
-			buf.WriteString(genOptionCompletion(opt, opts, conflicts, name, cmd.Name, fileExt))
+		for _, opt := range getBoundOptions(cmd, info) {
+			block.WriteString(genOptionCompletion(opt, opts, conflicts, name, cmd.Name, fileExt))
 		}
 
 		if len(args) != 0 {
-			buf.WriteString(genFilesSpec(args, cmd, name, fileExt))
+			block.WriteString(genFilesSpec(args, cmd, name, fileExt))
 		}
 
-		buf.WriteRune('\n')
+		blocks = append(blocks, strings.TrimSuffix(block.String(), "\n"))
 	}
 
-	return buf.String()
+	return strings.Join(blocks, "\n\n") + "\n"
 }
 
 // genOptionCompletion generates completion for option

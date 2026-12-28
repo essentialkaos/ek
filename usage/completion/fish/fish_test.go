@@ -148,8 +148,6 @@ complete -f -n '__fish_test_no_command' -c test -a 'print' -d 'Print command'
 complete -f -n '__fish_test_no_command' -c test -a 'clean' -d 'Clean command'
 complete -f -n '__fish_test_using_command clean' -c test -l option-ddd -s e -d 'Test option D'
 complete -f -n '__fish_test_using_command clean' -c test -l option-eee -s d -d 'Test option E'
-
-
 `
 
 const _RESULT2 = `# Completion for test
@@ -427,6 +425,30 @@ func (s *FishSuite) TestRuntimeFileCompletion(c *C) {
 
 	c.Assert(getFishCompletion(c, info, "mycmd print a", "txt"), DeepEquals,
 		[]string{"a.txt"})
+}
+
+func (s *FishSuite) TestBoundOptions(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("clean", "Clean command")
+	info.AddCommand("run", "Run command")
+	info.AddOption("a:alpha", "Alpha")
+	info.AddOption("b:beta", "Beta")
+
+	info.BoundOptions("clean", "a:alpha", "a:alpha", "unknown")
+	info.BoundOptions("run", "unknown")
+
+	bound := getBoundOptions(info.GetCommand("clean"), info)
+	c.Assert(bound, HasLen, 1)
+	c.Assert(bound[0].Long, Equals, "alpha")
+
+	data := Generate(info, "test")
+
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_using_command clean' -c test -l alpha -s a -d 'Alpha'"), Equals, true)
+	c.Assert(strings.Count(data, "-l alpha"), Equals, 1)
+	c.Assert(strings.Contains(data, "clean' -d 'Clean command'\ncomplete -f -n '__fish_test_using_command clean'"), Equals, true)
+	c.Assert(strings.Contains(data, "using_command run"), Equals, false)
+	c.Assert(strings.Contains(data, "unknown"), Equals, false)
 }
 
 func (s *FishSuite) TestOptionsMap(c *C) {
