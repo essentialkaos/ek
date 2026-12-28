@@ -43,6 +43,7 @@ const (
 	ERROR_UNSUPPORTED_ALIAS_LIST_FORMAT           // Alias list has unsupported format
 	ERROR_UNSUPPORTED_CONFLICT_LIST_FORMAT        // Conflict list has unsupported format
 	ERROR_UNSUPPORTED_BOUND_LIST_FORMAT           // Bound list has unsupported format
+	ERROR_INVALID_NAME                            // Option name contains invalid characters or hyphen placement
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -132,35 +133,62 @@ func (o *Options) Add(name string, option *Option) error {
 		return ErrEmptyName
 	case option == nil:
 		return OptionError{"--" + optName.Long, "", ERROR_OPTION_IS_NIL}
-	case o.full[optName.Long] != nil:
+	}
+
+	err := validateOptionName(optName)
+
+	if err != nil {
+		return err
+	}
+
+	if o.full[optName.Long] != nil {
 		return OptionError{"--" + optName.Long, "", ERROR_DUPLICATE_LONGNAME}
-	case optName.Short != "" && o.short[optName.Short] != "":
+	}
+
+	if optName.Short != "" && o.short[optName.Short] != "" {
 		return OptionError{"-" + optName.Short, "", ERROR_DUPLICATE_SHORTNAME}
 	}
 
-	o.full[optName.Long] = option
-
-	if optName.Short != "" {
-		o.short[optName.Short] = optName.Long
-	}
-
-	if option.Alias != "" {
+	if option.Alias != nil && option.Alias != "" {
 		aliases, ok := parseOptionsList(option.Alias)
 
 		if !ok {
 			return OptionError{"--" + optName.Long, "", ERROR_UNSUPPORTED_ALIAS_LIST_FORMAT}
 		}
 
-		for _, l := range aliases {
-			o.full[l.Long] = option
+		for _, alias := range aliases {
+			err := validateOptionName(alias)
 
-			if l.Short != "" {
-				o.short[l.Short] = optName.Long
+			if err != nil {
+				return err
 			}
 		}
+
+		o.registerOption(optName, option, aliases)
+
+		return nil
 	}
 
+	o.registerOption(optName, option, nil)
+
 	return nil
+}
+
+// registerOption adds option and its aliases to option maps
+func (o *Options) registerOption(optName optionName, option *Option, aliases []optionName) {
+	o.full[optName.Long] = option
+
+	if optName.Short != "" {
+		o.short[optName.Short] = optName.Long
+	}
+
+	for _, alias := range aliases {
+		o.full[alias.Long] = option
+
+		if alias.Short != "" {
+			o.short[alias.Short] = optName.Long
+		}
+	}
 }
 
 // AddMap registers all options from the provided Map, collecting any errors encountered
@@ -358,7 +386,7 @@ func (o *Options) Parse(data []string, optMap ...Map) (Arguments, errors.Errors)
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Set stores the given option under the specified name, replacing any existing entry.
-// Panics if the map, name, or option is nil/empty.
+// Panics if the map, name, or option is nil/empty, or the name is invalid.
 func (m Map) Set(name string, opt *Option) Map {
 	optName := parseName(name)
 
@@ -369,6 +397,14 @@ func (m Map) Set(name string, opt *Option) Map {
 		panic(ErrEmptyName.Error())
 	case opt == nil:
 		panic(OptionError{"--" + optName.Long, "", ERROR_OPTION_IS_NIL}.Error())
+	}
+
+	if !isValidOptionLong(optName.Long) {
+		panic(OptionError{"--" + optName.Long, "", ERROR_INVALID_NAME}.Error())
+	}
+
+	if optName.Short != "" && !isValidOptionShort(optName.Short) {
+		panic(OptionError{"-" + optName.Short, "", ERROR_INVALID_NAME}.Error())
 	}
 
 	m[name] = opt
@@ -853,6 +889,66 @@ func initOptions(opts *Options) {
 	opts.initialized = true
 }
 
+// validateOptionName validates long and short option names
+func validateOptionName(name optionName) error {
+	if !isValidOptionLong(name.Long) {
+		return OptionError{"--" + name.Long, "", ERROR_INVALID_NAME}
+	}
+
+	if name.Short != "" && !isValidOptionShort(name.Short) {
+		return OptionError{"-" + name.Short, "", ERROR_INVALID_NAME}
+	}
+
+	return nil
+}
+
+// isValidOptionShort returns true if short name contains only latin letters
+// and digits
+func isValidOptionShort(name string) bool {
+	if name == "" {
+		return false
+	}
+
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isValidOptionLong returns true if long name contains only latin letters,
+// digits and single hyphens between words
+func isValidOptionLong(name string) bool {
+	if name == "" {
+		return false
+	}
+
+	prevHyphen := false
+
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+			prevHyphen = false
+		case c == '-':
+			if i == 0 || i == len(name)-1 || prevHyphen {
+				return false
+			}
+
+			prevHyphen = true
+		default:
+			return false
+		}
+	}
+
+	return true
+}
+
 // parseName parses option name and returns long and short names
 func parseName(name string) optionName {
 	short, long, ok := strings.Cut(name, ":")
@@ -1130,6 +1226,8 @@ func (e OptionError) Error() string {
 		return fmt.Sprintf("option %q contains unsupported list format of conflicting options", e.Option)
 	case ERROR_UNSUPPORTED_BOUND_LIST_FORMAT:
 		return fmt.Sprintf("option %q contains unsupported list format of bound options", e.Option)
+	case ERROR_INVALID_NAME:
+		return fmt.Sprintf("option %q has invalid name", e.Option)
 	}
 }
 
