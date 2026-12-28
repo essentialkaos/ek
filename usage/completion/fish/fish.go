@@ -29,6 +29,7 @@ function __fish_{{COMPNAME_SAFE}}_get_command
     set -e cmd[1]
   end
 
+  set -l commands {{COMMAND_NAMES}}
   set -l arg_opts {{OPTION_ARG_TOKENS}}
   set -l skip_next
   set -l end_opts
@@ -55,11 +56,65 @@ function __fish_{{COMPNAME_SAFE}}_get_command
       end
     end
 
-    printf '%s\n' "$token"
-    return 0
+    if contains -- "$token" $commands
+      printf '%s\n' "$token"
+      return 0
+    end
+
+    return 1
   end
 
   return 1
+end
+
+function __fish_{{COMPNAME_SAFE}}_get_arg_count
+  set -l cmd (commandline -opc)
+
+  if test (count $cmd) -gt 0
+    set -e cmd[1]
+  end
+
+  set -l commands {{COMMAND_NAMES}}
+  set -l arg_opts {{OPTION_ARG_TOKENS}}
+  set -l skip_next
+  set -l end_opts
+  set -l command_found
+  set -l args
+
+  if test (count $commands) -eq 0
+    set command_found "true"
+  end
+
+  for token in $cmd
+    if test -n "$skip_next"
+      set -e skip_next
+      continue
+    end
+
+    if test -z "$end_opts"
+      if test "$token" = "--"
+        set end_opts "true"
+        continue
+      end
+
+      if string match -q -- '-*' "$token"
+        if not string match -q -- '*=*' "$token"
+          if contains -- "$token" $arg_opts
+            set skip_next "true"
+          end
+        end
+        continue
+      end
+    end
+
+    if test -n "$command_found"
+      set -a args "$token"
+    else if contains -- "$token" $commands
+      set command_found "true"
+    end
+  end
+
+  printf '%s\n' (count $args)
 end
 
 function __fish_{{COMPNAME_SAFE}}_no_command
@@ -77,18 +132,24 @@ function __fish_{{COMPNAME_SAFE}}_using_command
   contains -- "$cmd" $argv
 end
 
-{{GLOBAL_OPTS}}
+{{FILES_FUNC}}{{GLOBAL_OPTS}}
 {{COMMANDS}}`
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Generate generates fish completion code
-func Generate(info *usage.Info, name string) string {
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// Generate generates fish completion code. Optional fileExt arguments define
+// file extensions accepted as positional arguments and option values. If
+// multiple extensions are given, files matching any of them are offered.
+func Generate(info *usage.Info, name string, fileExt ...string) string {
 	result := _FISH_TEMPLATE
 
+	result = strings.ReplaceAll(result, "{{COMMAND_NAMES}}", genCommandNames(info))
 	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", genOptionArgTokens(info))
-	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, name))
-	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, name))
+	result = strings.ReplaceAll(result, "{{FILES_FUNC}}", genFilesFunc(fileExt))
+	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, name, fileExt))
+	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeComment(name))
 	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", sanitizeIdentifier(name))
 
@@ -125,6 +186,105 @@ func genOptionArgTokens(info *usage.Info) string {
 	}
 
 	return strings.Join(tokens, " ")
+}
+
+// genCommandNames returns quoted names of supported commands
+func genCommandNames(info *usage.Info) string {
+	var names []string
+
+	for _, cmd := range info.Commands {
+		names = append(names, quoteFishString(cmd.Name))
+	}
+
+	return strings.Join(names, " ")
+}
+
+// genFilePatterns returns quoted file patterns for given extensions
+func genFilePatterns(fileExt []string) []string {
+	var patterns []string
+
+	for _, ext := range fileExt {
+		if ext != "" {
+			patterns = append(patterns, quoteFishString("*."+ext))
+		}
+	}
+
+	return patterns
+}
+
+// genFilesFunc generates helper function for file completion with extensions
+func genFilesFunc(fileExt []string) string {
+	patterns := genFilePatterns(fileExt)
+
+	if len(patterns) == 0 {
+		return ""
+	}
+
+	filesFuncTemplate := `
+function __fish_{{COMPNAME_SAFE}}_files
+  set -l comp (commandline -ct | string replace -r -- '^-[^=]*=' '')
+  set -l files (complete -C "'' $comp")
+  set -l patterns {{PATTERNS}}
+
+  for file in $files
+    if string match -q -- '*/' "$file"
+      printf '%s\n' "$file"
+      continue
+    end
+
+    for pattern in $patterns
+      if string match -q -i -- "$pattern" "$file"
+        printf '%s\n' "$file"
+        break
+      end
+    end
+  end
+end
+`
+
+	return strings.ReplaceAll(filesFuncTemplate, "{{PATTERNS}}", strings.Join(patterns, " "))
+}
+
+// genFilesSpec generates completion specification for file arguments
+func genFilesSpec(args []string, cmd *usage.Command, name string, fileExt []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+
+	condition := "__fish_{{COMPNAME_SAFE}}_no_command"
+
+	if cmd != nil {
+		condition = "__fish_{{COMPNAME_SAFE}}_using_command " + escapeFishWord(cmd.Name)
+	}
+
+	if !hasRestArg(args) {
+		condition += fmt.Sprintf("; and test (__fish_{{COMPNAME_SAFE}}_get_arg_count) -lt %d", len(args))
+	}
+
+	var buf strings.Builder
+
+	fmt.Fprintf(&buf, "complete -c %s -n %s ", quoteFishArg(name), quoteFishString(condition))
+
+	if len(genFilePatterns(fileExt)) != 0 {
+		fmt.Fprintf(&buf, "-f -a %s\n", quoteFishString("(__fish_{{COMPNAME_SAFE}}_files)"))
+	} else {
+		buf.WriteString("-F\n")
+	}
+
+	return buf.String()
+}
+
+// hasRestArg returns true if argument list has rest argument marker
+func hasRestArg(args []string) bool {
+	for _, arg := range args {
+		arg = strings.TrimPrefix(arg, "?")
+
+		if strings.HasSuffix(arg, "…") || strings.HasSuffix(arg, "...") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // quoteFishString returns a single-quoted fish string
@@ -230,8 +390,10 @@ func cleanDescription(s string) string {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // genGlobalOptionCompletion generates completion for global options
-func genGlobalOptionCompletion(info *usage.Info, name string) string {
+func genGlobalOptionCompletion(info *usage.Info, name string, fileExt []string) string {
 	var buf bytes.Buffer
+
+	fmt.Fprintf(&buf, "complete -f -c %s\n", quoteFishArg(name))
 
 	nonGlobalOptions := make(map[string]bool)
 
@@ -246,14 +408,18 @@ func genGlobalOptionCompletion(info *usage.Info, name string) string {
 			continue
 		}
 
-		buf.WriteString(genOptionCompletion(opt, name, ""))
+		buf.WriteString(genOptionCompletion(opt, name, "", fileExt))
+	}
+
+	if len(info.Commands) == 0 {
+		buf.WriteString(genFilesSpec(info.Args, nil, name, fileExt))
 	}
 
 	return buf.String()
 }
 
 // genCommandsCompletion generates completion for all commands
-func genCommandsCompletion(info *usage.Info, name string) string {
+func genCommandsCompletion(info *usage.Info, name string, fileExt []string) string {
 	if len(info.Commands) == 0 {
 		return ""
 	}
@@ -263,9 +429,10 @@ func genCommandsCompletion(info *usage.Info, name string) string {
 	for _, cmd := range info.Commands {
 		buf.WriteString(genCommandCompletion(cmd, name))
 
-		if len(cmd.BoundOptions) == 0 {
-			buf.WriteRune('\n')
-			continue
+		args := cmd.Args
+
+		if len(args) == 0 {
+			args = info.Args
 		}
 
 		for _, optName := range cmd.BoundOptions {
@@ -276,7 +443,11 @@ func genCommandsCompletion(info *usage.Info, name string) string {
 				continue
 			}
 
-			buf.WriteString(genOptionCompletion(opt, name, cmd.Name))
+			buf.WriteString(genOptionCompletion(opt, name, cmd.Name, fileExt))
+		}
+
+		if len(args) != 0 {
+			buf.WriteString(genFilesSpec(args, cmd, name, fileExt))
 		}
 
 		buf.WriteRune('\n')
@@ -286,7 +457,7 @@ func genCommandsCompletion(info *usage.Info, name string) string {
 }
 
 // genOptionCompletion generates completion for option
-func genOptionCompletion(opt *usage.Option, name, cmd string) string {
+func genOptionCompletion(opt *usage.Option, name, cmd string, fileExt []string) string {
 	var buf bytes.Buffer
 
 	condition := "__fish_{{COMPNAME_SAFE}}_no_command"
@@ -318,6 +489,14 @@ func genOptionCompletion(opt *usage.Option, name, cmd string) string {
 
 	if hasArg && !isOptionalArg {
 		fmt.Fprintf(&buf, "-r ")
+	}
+
+	if hasArg {
+		if len(genFilePatterns(fileExt)) != 0 {
+			fmt.Fprintf(&buf, "-f -a %s ", quoteFishString("(__fish_{{COMPNAME_SAFE}}_files)"))
+		} else {
+			fmt.Fprintf(&buf, "-F ")
+		}
 	}
 
 	fmt.Fprintf(&buf, "-d %s\n", quoteFishString(cleanDescription(opt.Desc)))
