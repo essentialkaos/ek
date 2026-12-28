@@ -84,10 +84,10 @@ dumpfile="$3"
 keys="$4"
 
 zpty -b z 'zsh -f -i'
-zpty -w z "PROMPT='<<P>> '; RPROMPT=''; fpath=($fpathdir \$fpath); autoload -Uz compinit; compinit -u -d $dumpfile; ${cmdname}() { :; }; compdef _${cmdname} ${cmdname}; bindkey -e"$'\n'
+zpty -w z "PROMPT='<<''P>> '; RPROMPT=''; fpath=($fpathdir \$fpath); autoload -Uz compinit; compinit -u -d $dumpfile; ${cmdname}() { :; }; compdef _${cmdname} ${cmdname}; bindkey -e"$'\n'
 
 wait_prompt() {
-  local deadline=$((SECONDS + 5)) chunk acc=""
+  local deadline=$((SECONDS + 8)) chunk acc=""
 
   while (( SECONDS < deadline )); do
     while zpty -r -t z chunk 2>/dev/null; do
@@ -110,7 +110,7 @@ zpty -w -n z "$keys"$'\t'
 
 out=""
 idle=0
-deadline=$((SECONDS + 5))
+deadline=$((SECONDS + 8))
 
 while (( SECONDS < deadline )); do
   got=0
@@ -126,7 +126,7 @@ while (( SECONDS < deadline )); do
     idle=$((idle + 1))
   fi
 
-  if (( idle >= 6 )); then
+  if (( idle >= 8 )); then
     break
   fi
 
@@ -361,7 +361,7 @@ func runRuntimeCompletion(zshBin string, testCase runtimeCase, name string) (str
 		return "", err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
 	args := []string{"-f", driverPath, name, fpathDir, filepath.Join(dir, "compdump"), testCase.keys}

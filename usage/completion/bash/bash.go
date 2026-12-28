@@ -126,7 +126,7 @@ _{{COMPNAME_SAFE}}_filter() {
 _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file nocasematch_set extglob_set
+  local file ext reply found nocasematch_set
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -134,23 +134,27 @@ _{{COMPNAME_SAFE}}_filedir() {
       nocasematch_set="true"
     fi
 
-    extglob_set=""
-    if shopt -q extglob ; then
-      extglob_set="true"
-    fi
+    shopt -s nocasematch
 
-    shopt -s nocasematch extglob
+    for ext in $file_glob ; do
+      while IFS= read -r file ; do
+        [[ $file == *.${ext} ]] || continue
 
-    while IFS= read -r file ; do
-      COMPREPLY+=("$file")
-    done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+        found=""
+        for reply in "${COMPREPLY[@]}" ; do
+          if [[ $reply == "$file" ]] ; then
+            found="true"
+            break
+          fi
+        done
+
+        [[ -n "$found" ]] && continue
+        COMPREPLY+=("$file")
+      done < <(compgen -f -- "$value")
+    done
 
     if [[ -z "$nocasematch_set" ]] ; then
       shopt -u nocasematch
-    fi
-
-    if [[ -z "$extglob_set" ]] ; then
-      shopt -u extglob
     fi
 
     while IFS= read -r file ; do
@@ -222,14 +226,7 @@ func buildFileExt(fileExt []string) string {
 		}
 	}
 
-	switch len(parts) {
-	case 0:
-		return ""
-	case 1:
-		return parts[0]
-	default:
-		return "@(" + strings.Join(parts, "|") + ")"
-	}
+	return strings.Join(parts, " ")
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

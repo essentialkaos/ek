@@ -133,7 +133,7 @@ _test_filter() {
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file nocasematch_set extglob_set
+  local file ext reply found nocasematch_set
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -141,23 +141,27 @@ _test_filedir() {
       nocasematch_set="true"
     fi
 
-    extglob_set=""
-    if shopt -q extglob ; then
-      extglob_set="true"
-    fi
+    shopt -s nocasematch
 
-    shopt -s nocasematch extglob
+    for ext in $file_glob ; do
+      while IFS= read -r file ; do
+        [[ $file == *.${ext} ]] || continue
 
-    while IFS= read -r file ; do
-      COMPREPLY+=("$file")
-    done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+        found=""
+        for reply in "${COMPREPLY[@]}" ; do
+          if [[ $reply == "$file" ]] ; then
+            found="true"
+            break
+          fi
+        done
+
+        [[ -n "$found" ]] && continue
+        COMPREPLY+=("$file")
+      done < <(compgen -f -- "$value")
+    done
 
     if [[ -z "$nocasematch_set" ]] ; then
       shopt -u nocasematch
-    fi
-
-    if [[ -z "$extglob_set" ]] ; then
-      shopt -u extglob
     fi
 
     while IFS= read -r file ; do
@@ -282,7 +286,7 @@ _test_filter() {
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
-  local file nocasematch_set extglob_set
+  local file ext reply found nocasematch_set
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -290,23 +294,27 @@ _test_filedir() {
       nocasematch_set="true"
     fi
 
-    extglob_set=""
-    if shopt -q extglob ; then
-      extglob_set="true"
-    fi
+    shopt -s nocasematch
 
-    shopt -s nocasematch extglob
+    for ext in $file_glob ; do
+      while IFS= read -r file ; do
+        [[ $file == *.${ext} ]] || continue
 
-    while IFS= read -r file ; do
-      COMPREPLY+=("$file")
-    done < <(compgen -f -X "!*.${file_glob}" -- "$value")
+        found=""
+        for reply in "${COMPREPLY[@]}" ; do
+          if [[ $reply == "$file" ]] ; then
+            found="true"
+            break
+          fi
+        done
+
+        [[ -n "$found" ]] && continue
+        COMPREPLY+=("$file")
+      done < <(compgen -f -- "$value")
+    done
 
     if [[ -z "$nocasematch_set" ]] ; then
       shopt -u nocasematch
-    fi
-
-    if [[ -z "$extglob_set" ]] ; then
-      shopt -u extglob
     fi
 
     while IFS= read -r file ; do
@@ -342,7 +350,7 @@ func (s *BashSuite) TestGenerator(c *C) {
 	c.Assert(completion, Equals, _RESULT_NO_FILES)
 
 	completion = Generate(genTestUsageInfo(true), "test", "txt", "go")
-	c.Assert(strings.Contains(completion, "file_glob='@(txt|go)'"), Equals, true)
+	c.Assert(strings.Contains(completion, "file_glob='txt go'"), Equals, true)
 }
 
 func (s *BashSuite) TestAuxi(c *C) {
@@ -355,7 +363,7 @@ func (s *BashSuite) TestAuxi(c *C) {
 	c.Assert(buildFileExt(nil), Equals, "")
 	c.Assert(buildFileExt([]string{""}), Equals, "")
 	c.Assert(buildFileExt([]string{"txt"}), Equals, "txt")
-	c.Assert(buildFileExt([]string{"txt", "", "go"}), Equals, "@(txt|go)")
+	c.Assert(buildFileExt([]string{"txt", "", "go"}), Equals, "txt go")
 
 	info.AddOption("d:dir", "Directory", "path")
 	info.AddOption("m:mode", "Mode", "?mode")
