@@ -295,12 +295,25 @@ func genOptionCompletion(opt *usage.Option, name, cmd string) string {
 		condition = "__fish_{{COMPNAME_SAFE}}_using_command " + escapeFishWord(cmd)
 	}
 
-	fmt.Fprintf(&buf, "complete -f -n %s ", quoteFishString(condition))
+	hasArg := opt.Arg != ""
+	isOptionalArg := strings.HasPrefix(opt.Arg, "?")
+
+	buf.WriteString("complete")
+
+	if !hasArg {
+		buf.WriteString(" -f")
+	}
+
+	fmt.Fprintf(&buf, " -n %s ", quoteFishString(condition))
 	fmt.Fprintf(&buf, "-c %s ", quoteFishArg(name))
 	fmt.Fprintf(&buf, "-l %s ", quoteFishArg(opt.Long))
 
 	if opt.Short != "" {
 		fmt.Fprintf(&buf, "-s %s ", quoteFishArg(opt.Short))
+	}
+
+	if hasArg && !isOptionalArg {
+		fmt.Fprintf(&buf, "-r ")
 	}
 
 	fmt.Fprintf(&buf, "-d %s\n", quoteFishString(cleanDescription(opt.Desc)))

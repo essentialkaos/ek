@@ -233,6 +233,11 @@ func (s *FishSuite) TestOptionArgTokens(c *C) {
 	data := Generate(info, "test")
 
 	c.Assert(strings.Contains(data, "set -l arg_opts '--beta' '-b' '--beta2' '--option-long'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta -s b -r -d 'Beta'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta2 -s b -r -d 'Beta2'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l option-long -r -d 'Long option'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l output -s o -d 'Output'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l no-color -s n -d 'No color'"), Equals, true)
 	c.Assert(quoteFishString("a'b\\c"), Equals, `'a\'b\\c'`)
 }
 
