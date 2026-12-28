@@ -141,7 +141,7 @@ end
 complete -f -c test
 complete -f -n '__fish_test_no_command' -c test -l option-aaa -s a -d 'Test option A'
 complete -f -n '__fish_test_no_command' -c test -l option-bbb -s b -d 'Test option B'
-complete -f -n '__fish_test_no_command' -c test -l option-ccc -d 'Test option B'
+complete -f -n '__fish_test_no_command' -c test -l option-ccc -d 'Test option C'
 
 complete -f -n '__fish_test_no_command' -c test -a 'print' -d 'Print command'
 
@@ -279,6 +279,113 @@ var _ = Suite(&FishSuite{})
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+func (s *FishSuite) TestSyntax(c *C) {
+	if runtime.GOOS == "windows" {
+		c.Skip("Fish syntax tests are not supported on Windows")
+	}
+
+	fishBin, err := exec.LookPath("fish")
+	if err != nil {
+		c.Skip("Fish is not available: " + err.Error())
+	}
+
+	var scripts []string
+
+	scripts = append(scripts, Generate(genTestUsageInfo(), "test"))
+	scripts = append(scripts, Generate(usage.NewInfo(""), "test"))
+	scripts = append(scripts, Generate(usage.NewInfo("", "file"), "test", ""))
+	scripts = append(scripts, Generate(usage.NewInfo("", "file"), "my-app", "txt", "go"))
+
+	escInfo := usage.NewInfo("")
+
+	escInfo.AddCommand("run'me", "Run\ncommand")
+	escInfo.AddOption("o:out$(x)", "User's output\nnext", "file")
+
+	scripts = append(scripts, Generate(escInfo, "my-app$(id)", "txt", "go"))
+
+	optInfo := usage.NewInfo("")
+
+	optInfo.AddCommand("clean", "Clean command")
+	optInfo.AddOption("a:alpha", "Alpha")
+	optInfo.BoundOptions("clean", "a:alpha")
+
+	scripts = append(scripts, GenerateWithOptions(optInfo, options.Map{
+		"a:alpha": {Type: options.BOOL, Alias: "x:extra", Conflicts: "a:alpha"},
+	}, "test", "txt"))
+
+	dir := c.MkDir()
+	scriptPath := filepath.Join(dir, "completion.fish")
+
+	for _, script := range scripts {
+		c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
+
+		cmd := exec.Command(fishBin, "--no-config", "-n", scriptPath)
+		out, err := cmd.CombinedOutput()
+		c.Assert(err, IsNil, Commentf("Fish output:\n%s\nScript:\n%s", out, script))
+	}
+}
+
+func (s *FishSuite) TestRuntimeOptionalAndTypes(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("M:mixed", "Mixed")
+	info.AddOption("x:extra", "Extra with arg", "arg")
+	info.AddOption("s:string", "String")
+	info.AddOption("d:dir", "Directory", "?mode")
+
+	opts := options.Map{
+		"M:mixed":  {Type: options.MIXED},
+		"x:extra":  {Type: options.BOOL},
+		"s:string": {Type: options.STRING, Alias: "dest"},
+		"d:dir":    {Type: options.STRING},
+	}
+
+	res := getFishCompletionWithOptions(c, info, opts, "mycmd --extra a", "txt")
+	c.Assert(res, HasLen, 0)
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --string a", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dest a", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dir=a", "txt")
+	c.Assert(slices.Contains(res, "--dir=a.txt"), Equals, true)
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --mixed=a", "txt")
+	c.Assert(slices.Contains(res, "--mixed=a.txt"), Equals, true)
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dest a -", "txt")
+	c.Assert(slices.Contains(res, "--dest"), Equals, false)
+	c.Assert(slices.Contains(res, "--string"), Equals, false)
+	c.Assert(slices.Contains(res, "-s"), Equals, false)
+
+	info = usage.NewInfo("", "file", "?mode")
+
+	res = getFishCompletion(c, info, "mycmd ", "txt")
+	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+	res = getFishCompletion(c, info, "mycmd a ", "txt")
+	c.Assert(slices.Contains(res, "c.TXT"), Equals, true)
+	res = getFishCompletion(c, info, "mycmd a b ", "txt")
+	c.Assert(res, HasLen, 0)
+
+	info = usage.NewInfo("", "file…")
+
+	res = getFishCompletion(c, info, "mycmd a ", "txt")
+	c.Assert(slices.Contains(res, "c.TXT"), Equals, true)
+}
+
+func (s *FishSuite) TestRuntimeOptionUsedEquals(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("a:alpha", "Alpha", "arg")
+	info.AddOption("b:beta", "Beta")
+
+	opts := options.Map{
+		"a:alpha": {Type: options.STRING, Conflicts: "b:beta"},
+		"b:beta":  {Type: options.BOOL},
+	}
+
+	res := getFishCompletionWithOptions(c, info, opts, "mycmd --alpha=value -", "txt")
+	c.Assert(slices.Contains(res, "--beta"), Equals, false)
+	c.Assert(slices.Contains(res, "-b"), Equals, false)
+}
+
 func (s *FishSuite) TestGenerator(c *C) {
 	data := Generate(genTestUsageInfo(), "test")
 
@@ -381,6 +488,7 @@ func (s *FishSuite) TestFileCompletion(c *C) {
 
 	c.Assert(strings.Contains(data, "function __fish_test_files"), Equals, true)
 	c.Assert(strings.Contains(data, "set -l patterns '*.txt' '*.go'"), Equals, true)
+	c.Assert(strings.Contains(Generate(info, "test", ""), "function __fish_test_files"), Equals, false)
 	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l dir -s d -r -f -a '(__fish_test_files)' -d 'Directory'"), Equals, true)
 	c.Assert(strings.Contains(data, "using_command print; and test (__fish_test_get_arg_count) -lt 1"), Equals, true)
 	c.Assert(strings.Contains(data, "using_command read; and test (__fish_test_get_arg_count) -lt 1"), Equals, true)
@@ -704,7 +812,7 @@ func genTestUsageInfo() *usage.Info {
 
 	info.AddOption("a:option-aaa", "Test option A")
 	info.AddOption("b:option-bbb", "Test option B")
-	info.AddOption("option-ccc", "Test option B")
+	info.AddOption("option-ccc", "Test option C")
 
 	info.AddOption("e:option-ddd", "Test option D")
 	info.AddOption("d:option-eee", "Test option E")
