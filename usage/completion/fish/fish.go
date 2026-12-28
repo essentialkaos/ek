@@ -537,17 +537,68 @@ func genCommandNames(info *usage.Info) string {
 	return " " + strings.Join(names, " ")
 }
 
-// genFilePatterns returns quoted file patterns for given extensions
+// genFilePatterns returns quoted regex file patterns for given extensions
 func genFilePatterns(fileExt []string) []string {
 	var patterns []string
 
+	seen := make(map[string]bool)
+
 	for _, ext := range fileExt {
-		if ext != "" {
-			patterns = append(patterns, quoteFishString("*."+ext))
+		if ext == "" || seen[ext] {
+			continue
 		}
+
+		seen[ext] = true
+		patterns = append(patterns, quoteFishString(extToRegex(ext)))
 	}
 
 	return patterns
+}
+
+// extToRegex converts extension glob pattern to regex
+func extToRegex(ext string) string {
+	var buf strings.Builder
+
+	buf.WriteString(`.*\.`)
+
+	for i := 0; i < len(ext); i++ {
+		c := ext[i]
+
+		switch c {
+		case '*':
+			buf.WriteString(`.*`)
+		case '?':
+			buf.WriteByte('.')
+		case '[':
+			end := strings.IndexByte(ext[i+1:], ']')
+
+			if end < 0 {
+				buf.WriteString(`\[`)
+				continue
+			}
+
+			class := ext[i+1 : i+1+end]
+
+			if strings.HasPrefix(class, "!") {
+				class = "^" + class[1:]
+			}
+
+			buf.WriteByte('[')
+			buf.WriteString(class)
+			buf.WriteByte(']')
+
+			i += end + 1
+		case '.', '+', '(', ')', '|', '^', '$', '{', '}', '\\', ']':
+			buf.WriteByte('\\')
+			buf.WriteByte(c)
+		default:
+			buf.WriteByte(c)
+		}
+	}
+
+	buf.WriteByte('$')
+
+	return buf.String()
 }
 
 // genFilesFunc generates helper function for file completion
@@ -575,7 +626,7 @@ func genFilesFunc(fileExt []string) string {
       set match 1
     else
       for pattern in $patterns
-        if string match -q -i -- "$pattern" "$file"
+        if string match -q -r -i -- "$pattern" "$file"
           set match 1
           break
         end
@@ -597,10 +648,6 @@ end`
 
 // needsFilesHelper returns true if generated completion needs file helper
 func needsFilesHelper(info *usage.Info, opts options.Map, fileExt []string) bool {
-	if len(genFilePatterns(fileExt)) != 0 {
-		return true
-	}
-
 	if len(info.Args) != 0 {
 		return true
 	}

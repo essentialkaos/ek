@@ -528,6 +528,20 @@ func (s *FishSuite) TestShortOptions(c *C) {
 		[]string{"-nc"})
 }
 
+func (s *FishSuite) TestFilePatterns(c *C) {
+	c.Assert(extToRegex("txt"), Equals, `.*\.txt$`)
+	c.Assert(extToRegex("tar.gz"), Equals, `.*\.tar\.gz$`)
+	c.Assert(extToRegex("[sr]pm"), Equals, `.*\.[sr]pm$`)
+	c.Assert(extToRegex("[!x]pm"), Equals, `.*\.[^x]pm$`)
+	c.Assert(extToRegex("a?c"), Equals, `.*\.a.c$`)
+	c.Assert(extToRegex("a*c"), Equals, `.*\.a.*c$`)
+	c.Assert(extToRegex("a+b(c)"), Equals, `.*\.a\+b\(c\)$`)
+	c.Assert(extToRegex("[broken"), Equals, `.*\.\[broken$`)
+	c.Assert(genFilePatterns([]string{"txt", "txt", "go", ""}), DeepEquals,
+		[]string{`'.*\\.txt$'`, `'.*\\.go$'`})
+	c.Assert(strings.Contains(Generate(usage.NewInfo(""), "test", "txt"), "function __fish_test_files"), Equals, false)
+}
+
 func (s *FishSuite) TestFileCompletion(c *C) {
 	c.Assert(hasRestArg([]string{"file", "?mode"}), Equals, false)
 	c.Assert(hasRestArg([]string{"file…"}), Equals, true)
@@ -559,7 +573,7 @@ func (s *FishSuite) TestFileCompletion(c *C) {
 	data = Generate(info, "test", "txt", "go")
 
 	c.Assert(strings.Contains(data, "function __fish_test_files"), Equals, true)
-	c.Assert(strings.Contains(data, "set -l patterns '*.txt' '*.go'"), Equals, true)
+	c.Assert(strings.Contains(data, `set -l patterns '.*\\.txt$' '.*\\.go$'`), Equals, true)
 	c.Assert(strings.Contains(Generate(info, "test", ""), "set -l patterns\n"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l dir -s d -r -f -a '(__fish_test_files path)' -d 'Directory'"), Equals, true)
 	c.Assert(strings.Contains(data, "using_command print; and test (__fish_test_get_arg_count) -eq 0"), Equals, true)
@@ -579,6 +593,8 @@ func (s *FishSuite) TestRuntimeFileCompletion(c *C) {
 	c.Assert(getFishCompletion(c, info, "mycmd b", "txt"), HasLen, 0)
 	c.Assert(getFishCompletion(c, info, "mycmd ", "txt", "go"), DeepEquals,
 		[]string{"a.txt", "b.go", "c.TXT", "sub/"})
+	c.Assert(getFishCompletion(c, info, "mycmd ", "[tT]xt"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub/"})
 	c.Assert(getFishCompletion(c, info, "mycmd "), DeepEquals,
 		[]string{"a.txt", "b.go", "c.TXT", "sub/"})
 	c.Assert(getFishCompletion(c, info, "mycmd a b", "txt"), HasLen, 0)
@@ -668,7 +684,7 @@ func (s *FishSuite) TestOptionsMap(c *C) {
 	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --string -s --dest; end' -c test -l string -s s -r -f -a '(__fish_test_files)' -d 'String'`), Equals, true)
 	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --mixed -M; end' -c test -l mixed -s M -f -a '(__fish_test_files)' -d 'Mixed'`), Equals, true)
 	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --dir -d; end' -c test -l dir -s d -f -a '(__fish_test_files mode)' -d 'Directory'`), Equals, true)
-	c.Assert(strings.Contains(data, "set -l patterns '*.txt'"), Equals, true)
+	c.Assert(strings.Contains(data, `set -l patterns '.*\\.txt$'`), Equals, true)
 }
 
 func (s *FishSuite) TestRuntimeOptionsMap(c *C) {
