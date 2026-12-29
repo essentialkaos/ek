@@ -46,8 +46,8 @@ func (s *OptUtilSuite) TestAdd(c *C) {
 	aliasOpts := NewOptions()
 
 	c.Assert(aliasOpts.Add("a:alpha", &V{}), IsNil)
-	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "a:alias"}), ErrorMatches, `option "-a" defined 2 or more times`)
-	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "alpha"}), ErrorMatches, `option "--alpha" defined 2 or more times`)
+	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "a:alias"}), ErrorMatches, `option "-a" defined 2 or more times in option "-b/--beta"`)
+	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "alpha"}), ErrorMatches, `option "--alpha" defined 2 or more times in option "-b/--beta"`)
 	c.Assert(aliasOpts.Add("b:beta", &V{}), IsNil)
 
 	c.Assert(aliasOpts.Add("c:gamma", &V{Alias: "c:gamma c:gamma"}), IsNil)
@@ -117,9 +117,9 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 	c.Assert(opts.Add("a--b:test", &V{}), ErrorMatches, `option "-a--b" has invalid name`)
 	c.Assert(opts.Add("abc:foo", &V{}), ErrorMatches, `option "-abc" has invalid name`)
 
-	c.Assert(opts.Add("ok:option", &V{Alias: "bad_name"}), ErrorMatches, `option "--bad_name" has invalid name`)
-	c.Assert(opts.Add("ok:option", &V{Alias: "x:valid a_b:other"}), ErrorMatches, `option "-a_b" has invalid name`)
-	c.Assert(opts.Add("ok:option", &V{Alias: []string{""}}), ErrorMatches, `option "--" has invalid name`)
+	c.Assert(opts.Add("ok:option", &V{Alias: "bad_name"}), ErrorMatches, `option "--bad_name" has invalid name in option "-ok/--option"`)
+	c.Assert(opts.Add("ok:option", &V{Alias: "x:valid a_b:other"}), ErrorMatches, `option "-a_b" has invalid name in option "-ok/--option"`)
+	c.Assert(opts.Add("ok:option", &V{Alias: []string{""}}), ErrorMatches, `option "--" has invalid name in option "-ok/--option"`)
 	c.Assert(opts.Has("ok:option"), Equals, false)
 
 	c.Assert(opts.AddMap(Map{"bad_name": {}}), HasLen, 1)
@@ -129,7 +129,7 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 
 	c.Assert(func() { m.Set("bad_name", &V{}) }, PanicMatches, `option "--bad_name" has invalid name`)
 	c.Assert(func() { m.Set("a_b:test", &V{}) }, PanicMatches, `option "-a_b" has invalid name`)
-	c.Assert(func() { m.Set("test", &V{Alias: "bad_name"}) }, PanicMatches, `option "--bad_name" has invalid name`)
+	c.Assert(func() { m.Set("test", &V{Alias: "bad_name"}) }, PanicMatches, `option "--bad_name" has invalid name in option "--test"`)
 	c.Assert(func() { m.Set("test", &V{Alias: false}) }, PanicMatches, `option "--test" contains unsupported list format of aliases`)
 	c.Assert(func() { m.Set("test", &V{Alias: "x:extra"}) }, NotPanics)
 

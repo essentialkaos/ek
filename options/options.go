@@ -160,15 +160,15 @@ func (o *Options) Add(name string, option *Option) error {
 			err := validateOptionName(alias)
 
 			if err != nil {
-				return err
+				return withBoundOption(err, optName.String())
 			}
 
 			if o.full[alias.Long] != nil {
-				return OptionError{"--" + alias.Long, "", ERROR_DUPLICATE_LONGNAME}
+				return OptionError{"--" + alias.Long, optName.String(), ERROR_DUPLICATE_LONGNAME}
 			}
 
 			if alias.Short != "" && o.short[alias.Short] != "" {
-				return OptionError{"-" + alias.Short, "", ERROR_DUPLICATE_SHORTNAME}
+				return OptionError{"-" + alias.Short, optName.String(), ERROR_DUPLICATE_SHORTNAME}
 			}
 		}
 
@@ -420,7 +420,7 @@ func (m Map) Set(name string, opt *Option) Map {
 
 		for _, alias := range aliases {
 			if err := validateOptionName(alias); err != nil {
-				panic(err.Error())
+				panic(withBoundOption(err, optName.String()).Error())
 			}
 		}
 	}
@@ -913,6 +913,18 @@ func initOptions(opts *Options) {
 	opts.initialized = true
 }
 
+// withBoundOption adds parent option context to an option error
+func withBoundOption(err error, parent string) error {
+	optErr, ok := err.(OptionError)
+
+	if !ok {
+		return err
+	}
+
+	optErr.BoundOption = parent
+	return optErr
+}
+
 // validateOptionName validates long and short option names
 func validateOptionName(name optionName) error {
 	if !isValidOptionLong(name.Long) {
@@ -1237,6 +1249,10 @@ func (e OptionError) Error() string {
 	case ERROR_OPTION_IS_NIL:
 		return fmt.Sprintf("struct for option %q is nil", e.Option)
 	case ERROR_DUPLICATE_LONGNAME, ERROR_DUPLICATE_SHORTNAME:
+		if e.BoundOption != "" {
+			return fmt.Sprintf("option %q defined 2 or more times in option %q", e.Option, e.BoundOption)
+		}
+
 		return fmt.Sprintf("option %q defined 2 or more times", e.Option)
 	case ERROR_CONFLICT:
 		return fmt.Sprintf("option %q conflicts with option %q", e.Option, e.BoundOption)
@@ -1251,6 +1267,10 @@ func (e OptionError) Error() string {
 	case ERROR_UNSUPPORTED_BOUND_LIST_FORMAT:
 		return fmt.Sprintf("option %q contains unsupported list format of bound options", e.Option)
 	case ERROR_INVALID_NAME:
+		if e.BoundOption != "" {
+			return fmt.Sprintf("option %q has invalid name in option %q", e.Option, e.BoundOption)
+		}
+
 		return fmt.Sprintf("option %q has invalid name", e.Option)
 	}
 }
