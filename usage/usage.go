@@ -289,6 +289,10 @@ func (i *Info) AddOption(name, desc any, args ...any) *Option {
 
 	if len(argList) != 0 {
 		arg = argList[0]
+
+		if strings.TrimSpace(arg) == "" {
+			arg = ""
+		}
 	}
 
 	opt := &Option{
@@ -559,7 +563,7 @@ func (o *Option) Print() {
 
 	fmtc.Printf("  " + formatOptionName(o, colorTag))
 
-	if o.Arg != "" {
+	if strings.TrimSpace(o.Arg) != "" {
 		fmtc.Print(" " + printArgs(o.Arg))
 	}
 
@@ -933,7 +937,7 @@ func getOptionSize(opt *Option) int {
 		size += strutil.Len(opt.Long) + 1
 	}
 
-	if opt.Arg != "" {
+	if strings.TrimSpace(opt.Arg) != "" {
 		size += getArgSize(opt.Arg)
 	}
 

@@ -262,6 +262,10 @@ func (s *UsageSuite) TestOptionalArgs(c *C) {
 	c.Assert(word.Arg, Equals, "?path to file")
 	c.Assert(getOptionSize(word), Equals, 26)
 	c.Assert(printArgs(word.Arg), Equals, "[path to file]")
+
+	blank := info.AddOption("b:blank", "Blank", " ")
+	c.Assert(blank.Arg, Equals, "")
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: " "}), Equals, 9)
 }
 
 func (s *UsageSuite) TestStringEval(c *C) {
