@@ -42,6 +42,15 @@ func (s *OptUtilSuite) TestAdd(c *C) {
 	c.Assert(opts.Add("t:test3", &V{}), ErrorMatches, `option "-t" defined 2 or more times`)
 	c.Assert(opts.Add("t:test3", nil), ErrorMatches, `struct for option "--test3" is nil`)
 	c.Assert(opts.Add("tt:test5", &V{Alias: false}), ErrorMatches, `option "--test5" contains unsupported list format of aliases`)
+
+	aliasOpts := NewOptions()
+
+	c.Assert(aliasOpts.Add("a:alpha", &V{}), IsNil)
+	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "a:alias"}), ErrorMatches, `option "-a" defined 2 or more times`)
+	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "alpha"}), ErrorMatches, `option "--alpha" defined 2 or more times`)
+	c.Assert(aliasOpts.Add("b:beta", &V{}), IsNil)
+
+	c.Assert(aliasOpts.Add("c:gamma", &V{Alias: "c:gamma c:gamma"}), IsNil)
 }
 
 func (s *OptUtilSuite) TestNameValidation(c *C) {

@@ -162,6 +162,14 @@ func (o *Options) Add(name string, option *Option) error {
 			if err != nil {
 				return err
 			}
+
+			if o.full[alias.Long] != nil {
+				return OptionError{"--" + alias.Long, "", ERROR_DUPLICATE_LONGNAME}
+			}
+
+			if alias.Short != "" && o.short[alias.Short] != "" {
+				return OptionError{"-" + alias.Short, "", ERROR_DUPLICATE_SHORTNAME}
+			}
 		}
 
 		o.registerOption(optName, option, aliases)
