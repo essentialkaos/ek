@@ -394,7 +394,7 @@ func (o *Options) Parse(data []string, optMap ...Map) (Arguments, errors.Errors)
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Set stores the given option under the specified name, replacing any existing entry.
-// Panics if the map, name, or option is nil/empty, or the name is invalid.
+// Panics if the map, name, or option is nil/empty, or the name or alias list is invalid.
 func (m Map) Set(name string, opt *Option) Map {
 	optName := parseName(name)
 
@@ -407,12 +407,22 @@ func (m Map) Set(name string, opt *Option) Map {
 		panic(OptionError{"--" + optName.Long, "", ERROR_OPTION_IS_NIL}.Error())
 	}
 
-	if !isValidOptionLong(optName.Long) {
-		panic(OptionError{"--" + optName.Long, "", ERROR_INVALID_NAME}.Error())
+	if err := validateOptionName(optName); err != nil {
+		panic(err.Error())
 	}
 
-	if optName.Short != "" && !isValidOptionShort(optName.Short) {
-		panic(OptionError{"-" + optName.Short, "", ERROR_INVALID_NAME}.Error())
+	if opt.Alias != nil && opt.Alias != "" {
+		aliases, ok := parseOptionsList(opt.Alias)
+
+		if !ok {
+			panic(OptionError{"--" + optName.Long, "", ERROR_UNSUPPORTED_ALIAS_LIST_FORMAT}.Error())
+		}
+
+		for _, alias := range aliases {
+			if err := validateOptionName(alias); err != nil {
+				panic(err.Error())
+			}
+		}
 	}
 
 	m[name] = opt

@@ -129,6 +129,9 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 
 	c.Assert(func() { m.Set("bad_name", &V{}) }, PanicMatches, `option "--bad_name" has invalid name`)
 	c.Assert(func() { m.Set("a_b:test", &V{}) }, PanicMatches, `option "-a_b" has invalid name`)
+	c.Assert(func() { m.Set("test", &V{Alias: "bad_name"}) }, PanicMatches, `option "--bad_name" has invalid name`)
+	c.Assert(func() { m.Set("test", &V{Alias: false}) }, PanicMatches, `option "--test" contains unsupported list format of aliases`)
+	c.Assert(func() { m.Set("test", &V{Alias: "x:extra"}) }, NotPanics)
 
 	c.Assert(ValidateOptionName("my-long-option", "nc"), IsNil)
 	c.Assert(ValidateOptionName("my-long-option", ""), IsNil)
