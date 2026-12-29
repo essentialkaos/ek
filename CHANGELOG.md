@@ -1,5 +1,33 @@
 ## Changelog
 
+### [14.9.0](https://kaos.sh/ek/14.9.0)
+
+> [!IMPORTANT]
+> Option names are now validated: `options.Add` and `Map.Set` reject names with
+> unsupported characters or misplaced hyphens, duplicate aliases, and short
+> names longer than two characters. `usage.AddOption` now uses only the first
+> argument as the argument placeholder. Update affected option names and
+> placeholders before upgrading.
+
+- **`[usage/completion]`** Added package for shell completion installation
+- **`[usage/completion/bash]`** Added `GenerateWithOptions` with options map
+- **`[usage/completion/fish]`** Added `GenerateWithOptions` and extension filtering
+- **`[options]`** Added method `ValidateOptionName` and `ERROR_INVALID_NAME`
+- **`[usage/completion/bash]`** Improved option, alias, and bound option completion
+- **`[usage/completion/bash]`** Improved file completion and shell escaping
+- **`[usage/completion/fish]`** Improved option, alias, and bound option completion
+- **`[usage/completion/fish]`** Improved compatibility with the latest fish shell
+- **`[usage/completion/zsh]`** Improved option, alias, and bound option completion
+- **`[usage/completion/zsh]`** Improved positional and optional argument completion
+- **`[usage/completion/zsh]`** Improved file completion with extension matching
+- **`[options]`** Improved validation of option names and aliases
+- **`[usage]`** Improved rendering and alignment of optional arguments
+- **`[usage]`** Changed `AddOption` to use only first argument as placeholder
+- **`[usage/completion/bash]`** Fixed escaping and word splitting in completion
+- **`[usage/completion/fish]`** Fixed escaping and option detection in completion
+- **`[usage/completion/zsh]`** Fixed escaping and bound option filtering
+- **`[signal]`** Fixed stub signal constant types
+
 ### [14.8.0](https://kaos.sh/ek/14.8.0)
 
 > [!IMPORTANT]
