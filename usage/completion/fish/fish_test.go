@@ -775,6 +775,23 @@ func (s *FishSuite) TestRuntimeOptionsMap(c *C) {
 
 	res = getFishCompletionWithOptions(c, info, opts, "mycmd --string a", "txt")
 	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
+
+	info = usage.NewInfo("")
+	info.AddCommand("clean", "Clean command")
+	info.AddOption("s:size", "Size", "size")
+	info.AddOption("c:color", "Color")
+	info.BoundOptions("clean", "s:size", "c:color")
+
+	opts = options.Map{"s:size": {Type: options.STRING, Alias: "z:size"}}
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd clean -")
+	c.Assert(slices.Contains(res, "--size"), Equals, true)
+	c.Assert(slices.Contains(res, "-s"), Equals, true)
+	c.Assert(slices.Contains(res, "-z"), Equals, true)
+
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd -z 10 clean -")
+	c.Assert(slices.Contains(res, "--size"), Equals, false)
+	c.Assert(slices.Contains(res, "--color"), Equals, true)
 }
 
 func (s *FishSuite) TestOptionsMapEdges(c *C) {
@@ -783,6 +800,13 @@ func (s *FishSuite) TestOptionsMapEdges(c *C) {
 		{long: "alpha", short: "a"},
 		{long: "alpha", short: "a"},
 	}), DeepEquals, []optionRef{{long: "alpha", short: "a"}})
+	c.Assert(dedupeOptionRefs([]optionRef{
+		{long: "alpha", short: "a"},
+		{long: "alpha", short: "z"},
+	}), DeepEquals, []optionRef{
+		{long: "alpha", short: "a"},
+		{long: "alpha", short: "z"},
+	})
 	c.Assert(optionRefTokens([]optionRef{
 		{long: "a"},
 		{long: "a", short: "a"},
@@ -822,6 +846,16 @@ func (s *FishSuite) TestOptionsMapEdges(c *C) {
 
 	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
 		{long: "beta", short: "b"},
+	})
+
+	conflicts = getConflictMap(options.Map{
+		"a:alpha": {Conflicts: "s:size"},
+		"s:size":  {Alias: "z:size"},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "size", short: "s"},
+		{long: "size", short: "z"},
 	})
 
 	opt := &usage.Option{Long: "alpha", Short: "a"}
