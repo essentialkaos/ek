@@ -84,7 +84,7 @@ _{{COMPNAME_SAFE}}() {
     fi
 
     if [[ $cur == -* ]] ; then
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      _{{COMPNAME_SAFE}}_complete "$opts" "$cur"
       return 0
     fi
   fi
@@ -104,7 +104,7 @@ _{{COMPNAME_SAFE}}_filter() {
   if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
     if [[ -z "$show_files" ]] ; then
       if [[ -z "$end_opts" ]] ; then
-        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+        _{{COMPNAME_SAFE}}_complete "$opts" "$cur"
       fi
     else
       _{{COMPNAME_SAFE}}_filedir "$cur" "$file_glob"
@@ -114,7 +114,7 @@ _{{COMPNAME_SAFE}}_filter() {
   fi
 
   if [[ -n "$cmds" && -z "$cmd" ]] ; then
-    COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
+    _{{COMPNAME_SAFE}}_complete "$cmds" "$cur"
     return 0
   fi
 
@@ -123,6 +123,22 @@ _{{COMPNAME_SAFE}}_filter() {
   fi
 }
 {{CONFLICTS_FUNC}}
+_{{COMPNAME_SAFE}}_complete() {
+  local list="$1"
+  local cur="$2"
+  local token
+  local -a tokens
+
+  COMPREPLY=()
+
+  IFS=' ' read -r -a tokens <<< "$list"
+
+  for token in "${tokens[@]}" ; do
+    if [[ $token == "$cur"* ]] ; then
+      COMPREPLY+=("$token")
+    fi
+  done
+}
 _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"

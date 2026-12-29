@@ -91,7 +91,7 @@ _test() {
     fi
 
     if [[ $cur == -* ]] ; then
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      _test_complete "$opts" "$cur"
       return 0
     fi
   fi
@@ -111,7 +111,7 @@ _test_filter() {
   if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
     if [[ -z "$show_files" ]] ; then
       if [[ -z "$end_opts" ]] ; then
-        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+        _test_complete "$opts" "$cur"
       fi
     else
       _test_filedir "$cur" "$file_glob"
@@ -121,7 +121,7 @@ _test_filter() {
   fi
 
   if [[ -n "$cmds" && -z "$cmd" ]] ; then
-    COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
+    _test_complete "$cmds" "$cur"
     return 0
   fi
 
@@ -130,6 +130,22 @@ _test_filter() {
   fi
 }
 
+_test_complete() {
+  local list="$1"
+  local cur="$2"
+  local token
+  local -a tokens
+
+  COMPREPLY=()
+
+  IFS=' ' read -r -a tokens <<< "$list"
+
+  for token in "${tokens[@]}" ; do
+    if [[ $token == "$cur"* ]] ; then
+      COMPREPLY+=("$token")
+    fi
+  done
+}
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
@@ -244,7 +260,7 @@ _test() {
     fi
 
     if [[ $cur == -* ]] ; then
-      COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+      _test_complete "$opts" "$cur"
       return 0
     fi
   fi
@@ -264,7 +280,7 @@ _test_filter() {
   if [[ -n "$cmd" && " $cmds " == *" $cmd "* ]] ; then
     if [[ -z "$show_files" ]] ; then
       if [[ -z "$end_opts" ]] ; then
-        COMPREPLY=($(compgen -W "$opts" -- "$cur"))
+        _test_complete "$opts" "$cur"
       fi
     else
       _test_filedir "$cur" "$file_glob"
@@ -274,7 +290,7 @@ _test_filter() {
   fi
 
   if [[ -n "$cmds" && -z "$cmd" ]] ; then
-    COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
+    _test_complete "$cmds" "$cur"
     return 0
   fi
 
@@ -283,6 +299,22 @@ _test_filter() {
   fi
 }
 
+_test_complete() {
+  local list="$1"
+  local cur="$2"
+  local token
+  local -a tokens
+
+  COMPREPLY=()
+
+  IFS=' ' read -r -a tokens <<< "$list"
+
+  for token in "${tokens[@]}" ; do
+    if [[ $token == "$cur"* ]] ; then
+      COMPREPLY+=("$token")
+    fi
+  done
+}
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
@@ -417,6 +449,16 @@ func (s *BashSuite) TestUnsafeValues(c *C) {
 	c.Assert(strings.Contains(completion, `opts='--out$(x) -o'`), Equals, true)
 	c.Assert(strings.Contains(completion, `arg_opts='--out$(x) -o'`), Equals, true)
 	c.Assert(strings.Contains(completion, "file_glob='txt'"), Equals, true)
+}
+
+func (s *BashSuite) TestRuntimeUnsafeValues(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("run'me", "Run command")
+	info.AddOption("o:out$(x)", "Output", "path")
+
+	c.Assert(getCompletion(c, info, []string{"test", "ru"}), DeepEquals, []string{"run'me"})
+	c.Assert(getCompletion(c, info, []string{"test", "-"}), DeepEquals, []string{"--out$(x)", "-o"})
 }
 
 func (s *BashSuite) TestRuntimeCommands(c *C) {
