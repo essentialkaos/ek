@@ -428,6 +428,15 @@ func (s *ZSHSuite) TestOptionArgs(c *C) {
 	c.Assert(strings.Contains(data, `'(-M --mixed)'{-M=,--mixed=}'[Mixed option]:: :_files'`), Equals, true)
 	c.Assert(strings.Contains(data, `'(-S --string)'{-S=,--string=}'[String option]::value:_files'`), Equals, true)
 
+	opts = options.Map{
+		"bool": {Type: options.BOOL, Alias: "x:extra"},
+	}
+
+	data = Generate(info, opts, "test")
+
+	c.Assert(strings.Contains(data, `{-b,--bool,-x,--extra}'[Bool option]'`), Equals, true)
+	c.Assert(strings.Contains(data, `--bool=`), Equals, false)
+
 	c.Assert(isBoolOption(&usage.Option{Long: "bool"}, nil), Equals, true)
 	c.Assert(isBoolOption(&usage.Option{Long: "file", Arg: "file"}, nil), Equals, false)
 	c.Assert(isBoolOption(&usage.Option{Long: "bool"}, &options.V{Type: options.BOOL}), Equals, true)

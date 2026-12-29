@@ -223,11 +223,7 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 	result := strings.Repeat(" ", prefixSize)
 
 	var isMergeable bool
-	var optV *options.V
-
-	if opts != nil {
-		optV = opts[getOptionFullName(opt)]
-	}
+	optV := getOptionMapValue(opt, opts)
 
 	isBool := isBoolOption(opt, optV)
 
@@ -656,6 +652,19 @@ func getBoundOptions(cmd *usage.Command, info *usage.Info) []*usage.Option {
 	}
 
 	return result
+}
+
+// getOptionMapValue returns options metadata for the given option
+func getOptionMapValue(opt *usage.Option, opts options.Map) *options.V {
+	if opts == nil {
+		return nil
+	}
+
+	if optV := opts[getOptionFullName(opt)]; optV != nil {
+		return optV
+	}
+
+	return opts[opt.Long]
 }
 
 // getOptionFullName generates combined option name
