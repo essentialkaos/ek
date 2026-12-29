@@ -119,6 +119,13 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 
 	c.Assert(func() { m.Set("bad_name", &V{}) }, PanicMatches, `option "--bad_name" has invalid name`)
 	c.Assert(func() { m.Set("a_b:test", &V{}) }, PanicMatches, `option "-a_b" has invalid name`)
+
+	c.Assert(ValidateOptionName("my-long-option", "nc"), IsNil)
+	c.Assert(ValidateOptionName("my-long-option", ""), IsNil)
+	c.Assert(ValidateOptionName("bad_name", ""), ErrorMatches, `option "--bad_name" has invalid name`)
+	c.Assert(ValidateOptionName("my-long-option", "a_b"), ErrorMatches, `option "-a_b" has invalid name`)
+	c.Assert(ValidateOptionName("", ""), ErrorMatches, `option "--" has invalid name`)
+	c.Assert(ValidateOptionName("my-long-option", "a_b"), FitsTypeOf, OptionError{})
 }
 
 func (s *OptUtilSuite) TestMap(c *C) {

@@ -212,6 +212,10 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 
 	optionNames := getOptionNames(opt, optV)
 
+	if len(optionNames) == 0 {
+		return ""
+	}
+
 	var exclusionParts []string
 
 	if !isMergeable {
@@ -405,21 +409,30 @@ type optionRef struct {
 	short string
 }
 
-// getOptionNames returns all short/long names for option including aliases
+// getOptionNames returns all valid short/long names for option including
+// aliases
 func getOptionNames(opt *usage.Option, optV *options.V) []optionRef {
-	refs := []optionRef{{long: opt.Long, short: opt.Short}}
+	var refs []optionRef
+
+	refs = appendValidOptionRef(refs, opt.Long, opt.Short)
 
 	if optV != nil {
 		for _, aliasName := range parseOptionList(optV.Alias) {
 			long, short := options.ParseOptionName(aliasName)
-
-			if long != "" {
-				refs = append(refs, optionRef{long: long, short: short})
-			}
+			refs = appendValidOptionRef(refs, long, short)
 		}
 	}
 
 	return dedupeOptionRefs(refs)
+}
+
+// appendValidOptionRef appends option reference if its names are valid
+func appendValidOptionRef(refs []optionRef, long, short string) []optionRef {
+	if options.ValidateOptionName(long, short) != nil {
+		return refs
+	}
+
+	return append(refs, optionRef{long: long, short: short})
 }
 
 // dedupeOptionRefs removes duplicate option references
@@ -459,21 +472,18 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 
 	for _, name := range names {
 		long, short := options.ParseOptionName(name)
+		refs := appendValidOptionRef(nil, long, short)
 
-		if long == "" {
+		if len(refs) == 0 {
 			continue
 		}
 
-		refs := []optionRef{{long: long, short: short}}
 		opt := opts[name]
 
 		if opt != nil {
 			for _, aliasName := range parseOptionList(opt.Alias) {
 				aliasLong, aliasShort := options.ParseOptionName(aliasName)
-
-				if aliasLong != "" {
-					refs = append(refs, optionRef{long: aliasLong, short: aliasShort})
-				}
+				refs = appendValidOptionRef(refs, aliasLong, aliasShort)
 			}
 		}
 
@@ -522,13 +532,18 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 		sourceRefs := defs[sourceLong]
 
 		if len(sourceRefs) == 0 {
-			sourceRefs = []optionRef{{long: sourceLong, short: sourceShort}}
+			sourceRefs = appendValidOptionRef(nil, sourceLong, sourceShort)
+		}
+
+		if len(sourceRefs) == 0 {
+			continue
 		}
 
 		for _, conflictName := range parseOptionList(opt.Conflicts) {
 			long, short := options.ParseOptionName(conflictName)
+			conflictRefs := appendValidOptionRef(nil, long, short)
 
-			if long == "" {
+			if len(conflictRefs) == 0 {
 				continue
 			}
 
@@ -545,7 +560,7 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 			targetRefs := defs[targetLong]
 
 			if len(targetRefs) == 0 {
-				targetRefs = []optionRef{{long: long, short: short}}
+				targetRefs = conflictRefs
 			}
 
 			add(sourceLong, targetRefs)

@@ -631,6 +631,26 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	data = Generate(usage.NewInfo(""), nil, "test")
 	c.Assert(strings.Contains(data, "  return ret\n}\n\n_test \"$@\"\n"), Equals, true)
 	c.Assert(strings.Contains(data, "}\n\n\n"), Equals, false)
+
+	info = usage.NewInfo("")
+	info.AddOption("p:$(touch /tmp/pwn)", "Bad option")
+	info.AddOption("b:bad;option", "Bad option 2")
+	info.AddOption("a:alpha", "Good option")
+	info.AddOption("e:extra", "Good option 2")
+
+	opts = options.Map{
+		"a:alpha": {Alias: "y:$(x) z:good-alias"},
+		"e:extra": {Conflicts: "b:bad;option"},
+	}
+
+	data = Generate(info, opts, "test")
+
+	c.Assert(strings.Contains(data, "touch"), Equals, false)
+	c.Assert(strings.Contains(data, "$("), Equals, false)
+	c.Assert(strings.Contains(data, "bad;option"), Equals, false)
+	c.Assert(strings.Contains(data, "--good-alias"), Equals, true)
+	c.Assert(strings.Contains(data, "--alpha"), Equals, true)
+	c.Assert(strings.Contains(data, "--extra"), Equals, true)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

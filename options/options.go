@@ -555,6 +555,12 @@ func ParseOptionName(opt string) (string, string) {
 	return a.Long, a.Short
 }
 
+// ValidateOptionName validates long and short option names and returns an
+// [OptionError] with [ERROR_INVALID_NAME] if one of them is invalid
+func ValidateOptionName(long, short string) error {
+	return validateOptionName(optionName{Long: long, Short: short})
+}
+
 // Format returns the canonical CLI representation of an option name (e.g.
 // "--verbose" or "-v/--verbose")
 func Format(opt string) string {
