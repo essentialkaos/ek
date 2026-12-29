@@ -167,6 +167,10 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 	c.Assert(buildFileGlob([]string{""}), Equals, "")
 	c.Assert(buildFileGlob([]string{"txt"}), Equals, "*.(#i)txt")
 	c.Assert(buildFileGlob([]string{"txt", "", "md"}), Equals, "*.(#i)(txt|md)")
+	c.Assert(buildFileGlob([]string{"*.txt"}), Equals, "*.txt")
+	c.Assert(buildFileGlob([]string{"*.txt", "*.go"}), Equals, "(*.txt|*.go)")
+	c.Assert(buildFileGlob([]string{"txt", "*.go"}), Equals, "(*.(#i)txt|*.go)")
+	c.Assert(buildFileGlob([]string{"dir/*.go"}), Equals, "dir/*.go")
 
 	c.Assert(genFilesSpec(info, ""), Equals, "")
 	c.Assert(genFilesSpec(info, "*.(#i)txt"), Equals, "")

@@ -67,21 +67,46 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 
 // buildFileGlob returns file glob pattern for given file extensions
 func buildFileGlob(fileExt []string) string {
-	var parts []string
+	var exts []string
+	var globs []string
 
 	for _, ext := range fileExt {
-		if ext != "" {
-			parts = append(parts, ext)
+		if ext == "" {
+			continue
 		}
+
+		if strings.HasPrefix(ext, "*") || strings.Contains(ext, "/") {
+			globs = append(globs, ext)
+		} else {
+			exts = append(exts, ext)
+		}
+	}
+
+	var parts []string
+
+	switch len(exts) {
+	case 0:
+	case 1:
+		parts = append(parts, "*.(#i)"+exts[0])
+	default:
+		parts = append(parts, "*.(#i)("+strings.Join(exts, "|")+")")
+	}
+
+	switch len(globs) {
+	case 0:
+	case 1:
+		parts = append(parts, globs[0])
+	default:
+		parts = append(parts, "("+strings.Join(globs, "|")+")")
 	}
 
 	switch len(parts) {
 	case 0:
 		return ""
 	case 1:
-		return "*.(#i)" + parts[0]
+		return parts[0]
 	default:
-		return "*.(#i)(" + strings.Join(parts, "|") + ")"
+		return "(" + strings.Join(parts, "|") + ")"
 	}
 }
 
