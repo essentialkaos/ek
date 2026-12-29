@@ -813,6 +813,22 @@ func (s *FishSuite) TestRuntimeOptionsMap(c *C) {
 	c.Assert(slices.Contains(res, "--color"), Equals, true)
 }
 
+func (s *FishSuite) TestRuntimeFilePrefixStripping(c *C) {
+	info := usage.NewInfo("", "file")
+
+	info.AddOption("a:alpha", "Alpha", "value")
+
+	opts := options.Map{"a:alpha": {Type: options.STRING}}
+	files := []string{"foo.txt", "-a=foo.txt"}
+
+	res := getFishCompletionWithFixtures(c, info, opts, files, "mycmd -- -a=foo", "txt")
+	c.Assert(slices.Contains(res, "-a=foo.txt"), Equals, true)
+	c.Assert(slices.Contains(res, "foo.txt"), Equals, false)
+
+	res = getFishCompletionWithFixtures(c, info, opts, files, "mycmd --alpha=foo", "txt")
+	c.Assert(slices.Contains(res, "--alpha=foo.txt"), Equals, true)
+}
+
 func (s *FishSuite) TestOptionsMapEdges(c *C) {
 	c.Assert(getOptionFullName(&usage.Option{Long: "foo"}), Equals, "foo")
 	c.Assert(dedupeOptionRefs([]optionRef{
@@ -936,6 +952,12 @@ func getFishCompletion(c *C, info *usage.Info, line string, fileExt ...string) [
 // getFishCompletionWithOptions sources generated fish completion with options
 // map and returns candidates for given command line
 func getFishCompletionWithOptions(c *C, info *usage.Info, opts options.Map, line string, fileExt ...string) []string {
+	return getFishCompletionWithFixtures(c, info, opts, nil, line, fileExt...)
+}
+
+// getFishCompletionWithFixtures sources generated fish completion with extra
+// fixture files and returns candidates for given command line
+func getFishCompletionWithFixtures(c *C, info *usage.Info, opts options.Map, files []string, line string, fileExt ...string) []string {
 	if runtime.GOOS == "windows" {
 		c.Skip("Fish runtime tests are not supported on Windows")
 	}
@@ -952,6 +974,10 @@ func getFishCompletionWithOptions(c *C, info *usage.Info, opts options.Map, line
 	c.Assert(os.WriteFile(filepath.Join(workDir, "b.go"), nil, 0644), IsNil)
 	c.Assert(os.WriteFile(filepath.Join(workDir, "c.TXT"), nil, 0644), IsNil)
 	c.Assert(os.Mkdir(filepath.Join(workDir, "sub"), 0755), IsNil)
+
+	for _, file := range files {
+		c.Assert(os.WriteFile(filepath.Join(workDir, file), nil, 0644), IsNil)
+	}
 
 	scriptPath := filepath.Join(dir, "completion.fish")
 	script := GenerateWithOptions(info, opts, "mycmd", fileExt...)

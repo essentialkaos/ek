@@ -157,7 +157,7 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 
 	result = strings.ReplaceAll(result, "{{COMMAND_NAMES}}", genCommandNames(info))
 	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", argTokens)
-	result = strings.ReplaceAll(result, "{{HELPER_FUNCS}}", genHelperFuncs(opts, argTokens, fileExt, needsFilesHelper(info, opts, fileExt)))
+	result = strings.ReplaceAll(result, "{{HELPER_FUNCS}}", genHelperFuncs(info, opts, argTokens, fileExt, needsFilesHelper(info, opts, fileExt)))
 	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, opts, conflicts, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, opts, conflicts, name, fileExt))
 	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeComment(name))
@@ -506,7 +506,7 @@ end`
 }
 
 // genHelperFuncs generates helper functions for generated completion
-func genHelperFuncs(opts options.Map, argTokens string, fileExt []string, needFiles bool) string {
+func genHelperFuncs(info *usage.Info, opts options.Map, argTokens string, fileExt []string, needFiles bool) string {
 	var funcs []string
 
 	if fn := genOptionUsedFunc(opts, argTokens); fn != "" {
@@ -514,7 +514,7 @@ func genHelperFuncs(opts options.Map, argTokens string, fileExt []string, needFi
 	}
 
 	if needFiles {
-		funcs = append(funcs, genFilesFunc(fileExt))
+		funcs = append(funcs, genFilesFunc(fileExt, genFileOptionTokens(info, opts)))
 	}
 
 	if len(funcs) == 0 {
@@ -522,6 +522,40 @@ func genHelperFuncs(opts options.Map, argTokens string, fileExt []string, needFi
 	}
 
 	return "\n" + strings.Join(funcs, "\n\n") + "\n"
+}
+
+// genFileOptionTokens returns quoted option tokens that accept values
+func genFileOptionTokens(info *usage.Info, opts options.Map) string {
+	var tokens []string
+
+	seen := make(map[string]bool)
+
+	add := func(token string) {
+		if seen[token] {
+			return
+		}
+
+		seen[token] = true
+		tokens = append(tokens, quoteFishString(token))
+	}
+
+	for _, opt := range info.Options {
+		optV := getOptionMapValue(opt, opts)
+
+		if isBoolOption(opt, optV) {
+			continue
+		}
+
+		for _, token := range optionRefTokens(getOptionNames(opt, optV)) {
+			add(token)
+		}
+	}
+
+	if len(tokens) == 0 {
+		return ""
+	}
+
+	return " " + strings.Join(tokens, " ")
 }
 
 // getBoundOptions returns resolved and deduplicated options bound to command
@@ -664,7 +698,7 @@ func extToRegex(ext string) string {
 }
 
 // genFilesFunc generates helper function for file completion
-func genFilesFunc(fileExt []string) string {
+func genFilesFunc(fileExt []string, optionTokens string) string {
 	patterns := genFilePatterns(fileExt)
 
 	patternList := ""
@@ -675,7 +709,26 @@ func genFilesFunc(fileExt []string) string {
 
 	filesFuncTemplate := `function __fish_{{COMPNAME_SAFE}}_files
   set -l desc $argv[1]
-  set -l comp (commandline -ct | string replace -r -- '^-[^=]*=' '')
+  set -l option_tokens{{OPTION_TOKENS}}
+  set -l comp (commandline -ct)
+  set -l end_opts
+
+  for token in (commandline -opc)
+    if test "$token" = "--"
+      set end_opts "true"
+    end
+  end
+
+  if test -z "$end_opts"
+    if string match -q -- '-*=*' "$comp"
+      set -l opt_name (string replace -r -- '=.*$' '' "$comp")
+
+      if contains -- "$opt_name" $option_tokens
+        set comp (string replace -r -- '^[^=]*=' '' "$comp")
+      end
+    end
+  end
+
   set -l files (complete -C "'' $comp")
   set -l patterns{{PATTERNS}}
 
@@ -705,7 +758,10 @@ func genFilesFunc(fileExt []string) string {
   end
 end`
 
-	return strings.ReplaceAll(filesFuncTemplate, "{{PATTERNS}}", patternList)
+	return strings.NewReplacer(
+		"{{PATTERNS}}", patternList,
+		"{{OPTION_TOKENS}}", optionTokens,
+	).Replace(filesFuncTemplate)
 }
 
 // needsFilesHelper returns true if generated completion needs file helper
