@@ -143,11 +143,51 @@ _{{COMPNAME_SAFE}}_complete() {
     fi
   done
 }
+_{{COMPNAME_SAFE}}_dequote() {
+  local value="$1"
+  local result=""
+  local quote=""
+  local char i
+
+  for ((i = 0; i < ${#value}; i++)); do
+    char="${value:i:1}"
+
+    if [[ -n "$quote" ]] ; then
+      if [[ "$char" == "$quote" ]] ; then
+        quote=""
+      elif [[ "$quote" == '"' && "$char" == '\' && $((i + 1)) -lt ${#value} ]] ; then
+        i=$((i + 1))
+        result+="${value:i:1}"
+      else
+        result+="$char"
+      fi
+    else
+      case "$char" in
+        '\')
+          if [[ $((i + 1)) -lt ${#value} ]] ; then
+            i=$((i + 1))
+            result+="${value:i:1}"
+          fi
+          ;;
+        "'" | '"')
+          quote="$char"
+          ;;
+        *)
+          result+="$char"
+          ;;
+      esac
+    fi
+  done
+
+  printf '%s' "$result"
+}
 _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"
   local file ext reply found nocasematch_set
   local -a exts
+
+  value=$(_{{COMPNAME_SAFE}}_dequote "$value")
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""

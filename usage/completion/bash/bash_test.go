@@ -150,11 +150,51 @@ _test_complete() {
     fi
   done
 }
+_test_dequote() {
+  local value="$1"
+  local result=""
+  local quote=""
+  local char i
+
+  for ((i = 0; i < ${#value}; i++)); do
+    char="${value:i:1}"
+
+    if [[ -n "$quote" ]] ; then
+      if [[ "$char" == "$quote" ]] ; then
+        quote=""
+      elif [[ "$quote" == '"' && "$char" == '\' && $((i + 1)) -lt ${#value} ]] ; then
+        i=$((i + 1))
+        result+="${value:i:1}"
+      else
+        result+="$char"
+      fi
+    else
+      case "$char" in
+        '\')
+          if [[ $((i + 1)) -lt ${#value} ]] ; then
+            i=$((i + 1))
+            result+="${value:i:1}"
+          fi
+          ;;
+        "'" | '"')
+          quote="$char"
+          ;;
+        *)
+          result+="$char"
+          ;;
+      esac
+    fi
+  done
+
+  printf '%s' "$result"
+}
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
   local file ext reply found nocasematch_set
   local -a exts
+
+  value=$(_test_dequote "$value")
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -326,11 +366,51 @@ _test_complete() {
     fi
   done
 }
+_test_dequote() {
+  local value="$1"
+  local result=""
+  local quote=""
+  local char i
+
+  for ((i = 0; i < ${#value}; i++)); do
+    char="${value:i:1}"
+
+    if [[ -n "$quote" ]] ; then
+      if [[ "$char" == "$quote" ]] ; then
+        quote=""
+      elif [[ "$quote" == '"' && "$char" == '\' && $((i + 1)) -lt ${#value} ]] ; then
+        i=$((i + 1))
+        result+="${value:i:1}"
+      else
+        result+="$char"
+      fi
+    else
+      case "$char" in
+        '\')
+          if [[ $((i + 1)) -lt ${#value} ]] ; then
+            i=$((i + 1))
+            result+="${value:i:1}"
+          fi
+          ;;
+        "'" | '"')
+          quote="$char"
+          ;;
+        *)
+          result+="$char"
+          ;;
+      esac
+    fi
+  done
+
+  printf '%s' "$result"
+}
 _test_filedir() {
   local value="$1"
   local file_glob="$2"
   local file ext reply found nocasematch_set
   local -a exts
+
+  value=$(_test_dequote "$value")
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -516,6 +596,15 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 	c.Assert(getCompletionWithFiles(c, info, nil, []string{"A.txt"},
 		[]string{"test", "--option-bbb", ""}, "txt"), DeepEquals,
 		[]string{"A.txt", "a.txt", "c.TXT", "sub"})
+	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil,
+		[]string{"foo bar.txt", "a'b.txt"}, []string{"test", "clean", "foo\\ b"}, "txt"), DeepEquals,
+		[]string{"foo bar.txt"})
+	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil,
+		[]string{"foo bar.txt", "a'b.txt"}, []string{"test", "clean", "'foo b"}, "txt"), DeepEquals,
+		[]string{"foo bar.txt"})
+	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil,
+		[]string{"foo bar.txt", "a'b.txt"}, []string{"test", "clean", `a\'b`}, "txt"), DeepEquals,
+		[]string{"a'b.txt"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
