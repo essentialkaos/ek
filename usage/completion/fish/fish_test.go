@@ -548,6 +548,13 @@ func (s *FishSuite) TestEscaping(c *C) {
 	c.Assert(strings.Contains(data, `-l '%out'`), Equals, true)
 	c.Assert(strings.Contains(data, `\%self`), Equals, true)
 	c.Assert(strings.Contains(data, `\%arg`), Equals, true)
+
+	info = usage.NewInfo("")
+	info.AddOption("o:out", "Use {{COMPNAME_SAFE}} and {{COMPNAME}}")
+
+	data = Generate(info, "myapp")
+
+	c.Assert(strings.Contains(data, `-d 'Use {{COMPNAME_SAFE}} and {{COMPNAME}}'`), Equals, true)
 }
 
 func (s *FishSuite) TestRuntimeSpecialCharacters(c *C) {
@@ -965,13 +972,13 @@ func (s *FishSuite) TestOptionsMapEdges(c *C) {
 
 	opt := &usage.Option{Long: "alpha", Short: "a"}
 
-	c.Assert(genOptionCondition(opt, &options.V{Type: options.BOOL}, nil, "", false), Equals,
-		"__fish_{{COMPNAME_SAFE}}_no_command; and not __fish_{{COMPNAME_SAFE}}_option_used --alpha -a")
+	c.Assert(genOptionCondition(opt, &options.V{Type: options.BOOL}, nil, "", false, "test"), Equals,
+		"__fish_test_no_command; and not __fish_test_option_used --alpha -a")
 	c.Assert(genOptionCondition(opt, &options.V{Type: options.BOOL}, map[string][]optionRef{
 		"alpha": {{long: "alpha", short: "a"}},
-	}, "clean", false), Equals,
-		"__fish_{{COMPNAME_SAFE}}_using_command clean; and not __fish_{{COMPNAME_SAFE}}_option_used --alpha -a")
-	c.Assert(genOptionCompletion(&usage.Option{Short: "a"}, nil, nil, "test", "", nil), Equals, "")
+	}, "clean", false, "test"), Equals,
+		"__fish_test_using_command clean; and not __fish_test_option_used --alpha -a")
+	c.Assert(genOptionCompletion(&usage.Option{Short: "a"}, nil, nil, "test", "", nil, "test"), Equals, "")
 }
 
 func (s *FishSuite) TestOptionArgTokens(c *C) {

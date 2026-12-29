@@ -151,19 +151,19 @@ func Generate(info *usage.Info, name string, fileExt ...string) string {
 
 // GenerateWithOptions generates fish completion code using options map metadata
 func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileExt ...string) string {
-	result := _FISH_TEMPLATE
 	conflicts := getConflictMap(opts)
 	argTokens := genOptionArgTokens(info, opts)
+	safeName := sanitizeIdentifier(name)
 
-	result = strings.ReplaceAll(result, "{{COMMAND_NAMES}}", genCommandNames(info))
-	result = strings.ReplaceAll(result, "{{OPTION_ARG_TOKENS}}", argTokens)
-	result = strings.ReplaceAll(result, "{{HELPER_FUNCS}}", genHelperFuncs(info, opts, argTokens, fileExt, needsFilesHelper(info, opts, fileExt)))
-	result = strings.ReplaceAll(result, "{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, opts, conflicts, name, fileExt))
-	result = strings.ReplaceAll(result, "{{COMMANDS}}", genCommandsCompletion(info, opts, conflicts, name, fileExt))
-	result = strings.ReplaceAll(result, "{{COMPNAME}}", sanitizeComment(name))
-	result = strings.ReplaceAll(result, "{{COMPNAME_SAFE}}", sanitizeIdentifier(name))
-
-	return result
+	return strings.NewReplacer(
+		"{{COMMAND_NAMES}}", genCommandNames(info),
+		"{{OPTION_ARG_TOKENS}}", argTokens,
+		"{{HELPER_FUNCS}}", genHelperFuncs(info, opts, argTokens, fileExt, needsFilesHelper(info, opts, fileExt), safeName),
+		"{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, opts, conflicts, name, fileExt, safeName),
+		"{{COMMANDS}}", genCommandsCompletion(info, opts, conflicts, name, fileExt, safeName),
+		"{{COMPNAME}}", sanitizeComment(name),
+		"{{COMPNAME_SAFE}}", safeName,
+	).Replace(_FISH_TEMPLATE)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -452,7 +452,7 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 }
 
 // genOptionUsedFunc generates helper to check used options
-func genOptionUsedFunc(opts options.Map, argTokens string) string {
+func genOptionUsedFunc(opts options.Map, argTokens string, safeName string) string {
 	if len(opts) == 0 {
 		return ""
 	}
@@ -493,19 +493,22 @@ func genOptionUsedFunc(opts options.Map, argTokens string) string {
   return 1
 end`
 
-	return strings.ReplaceAll(optionUsedFuncTemplate, "{{ARG_OPTIONS}}", argTokens)
+	return strings.NewReplacer(
+		"{{ARG_OPTIONS}}", argTokens,
+		"{{COMPNAME_SAFE}}", safeName,
+	).Replace(optionUsedFuncTemplate)
 }
 
 // genHelperFuncs generates helper functions for generated completion
-func genHelperFuncs(info *usage.Info, opts options.Map, argTokens string, fileExt []string, needFiles bool) string {
+func genHelperFuncs(info *usage.Info, opts options.Map, argTokens string, fileExt []string, needFiles bool, safeName string) string {
 	var funcs []string
 
-	if fn := genOptionUsedFunc(opts, argTokens); fn != "" {
+	if fn := genOptionUsedFunc(opts, argTokens, safeName); fn != "" {
 		funcs = append(funcs, fn)
 	}
 
 	if needFiles {
-		funcs = append(funcs, genFilesFunc(fileExt, genFileOptionTokens(info, opts)))
+		funcs = append(funcs, genFilesFunc(fileExt, genFileOptionTokens(info, opts), safeName))
 	}
 
 	if len(funcs) == 0 {
@@ -689,7 +692,7 @@ func extToRegex(ext string) string {
 }
 
 // genFilesFunc generates helper function for file completion
-func genFilesFunc(fileExt []string, optionTokens string) string {
+func genFilesFunc(fileExt []string, optionTokens string, safeName string) string {
 	patterns := genFilePatterns(fileExt)
 
 	patternList := ""
@@ -759,6 +762,7 @@ end`
 	return strings.NewReplacer(
 		"{{PATTERNS}}", patternList,
 		"{{OPTION_TOKENS}}", optionTokens,
+		"{{COMPNAME_SAFE}}", safeName,
 	).Replace(filesFuncTemplate)
 }
 
@@ -784,8 +788,8 @@ func needsFilesHelper(info *usage.Info, opts options.Map, fileExt []string) bool
 }
 
 // genFileAction generates file completion action for helper function
-func genFileAction(fileExt []string, desc string) string {
-	action := "(__fish_{{COMPNAME_SAFE}}_files"
+func genFileAction(fileExt []string, desc string, safeName string) string {
+	action := "(__fish_" + safeName + "_files"
 
 	if desc != "" {
 		action += " " + escapeFishWord(desc)
@@ -795,7 +799,7 @@ func genFileAction(fileExt []string, desc string) string {
 }
 
 // genFilesSpec generates completion specifications for file arguments
-func genFilesSpec(args []string, cmd *usage.Command, name string, fileExt []string) string {
+func genFilesSpec(args []string, cmd *usage.Command, name string, fileExt []string, safeName string) string {
 	if len(args) == 0 {
 		return ""
 	}
@@ -807,22 +811,22 @@ func genFilesSpec(args []string, cmd *usage.Command, name string, fileExt []stri
 
 		isRest := strings.HasSuffix(arg, "…") || strings.HasSuffix(arg, "...")
 		desc := cleanArgPlaceholder(arg)
-		condition := "__fish_{{COMPNAME_SAFE}}_no_command"
+		condition := "__fish_" + safeName + "_no_command"
 
 		if cmd != nil {
-			condition = "__fish_{{COMPNAME_SAFE}}_using_command " + escapeFishWord(cmd.Name)
+			condition = "__fish_" + safeName + "_using_command " + escapeFishWord(cmd.Name)
 		}
 
 		if isRest {
-			condition += fmt.Sprintf("; and test (__fish_{{COMPNAME_SAFE}}_get_arg_count) -ge %d", index)
+			condition += fmt.Sprintf("; and test (__fish_%s_get_arg_count) -ge %d", safeName, index)
 		} else {
-			condition += fmt.Sprintf("; and test (__fish_{{COMPNAME_SAFE}}_get_arg_count) -eq %d", index)
+			condition += fmt.Sprintf("; and test (__fish_%s_get_arg_count) -eq %d", safeName, index)
 		}
 
 		fmt.Fprintf(&buf, "complete -c %s -n %s -f -a %s\n",
 			quoteFishArg(name),
 			quoteFishString(condition),
-			quoteFishString(genFileAction(fileExt, desc)),
+			quoteFishString(genFileAction(fileExt, desc, safeName)),
 		)
 
 		if isRest {
@@ -962,7 +966,7 @@ func cleanDescription(s string) string {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // genGlobalOptionCompletion generates completion for global options
-func genGlobalOptionCompletion(info *usage.Info, opts options.Map, conflicts map[string][]optionRef, name string, fileExt []string) string {
+func genGlobalOptionCompletion(info *usage.Info, opts options.Map, conflicts map[string][]optionRef, name string, fileExt []string, safeName string) string {
 	var buf bytes.Buffer
 
 	fmt.Fprintf(&buf, "complete -f -c %s\n", quoteFishArg(name))
@@ -980,18 +984,18 @@ func genGlobalOptionCompletion(info *usage.Info, opts options.Map, conflicts map
 			continue
 		}
 
-		buf.WriteString(genOptionCompletion(opt, opts, conflicts, name, "", fileExt))
+		buf.WriteString(genOptionCompletion(opt, opts, conflicts, name, "", fileExt, safeName))
 	}
 
 	if len(info.Commands) == 0 {
-		buf.WriteString(genFilesSpec(info.Args, nil, name, fileExt))
+		buf.WriteString(genFilesSpec(info.Args, nil, name, fileExt, safeName))
 	}
 
 	return buf.String()
 }
 
 // genCommandsCompletion generates completion for all commands
-func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[string][]optionRef, name string, fileExt []string) string {
+func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[string][]optionRef, name string, fileExt []string, safeName string) string {
 	if len(info.Commands) == 0 {
 		return ""
 	}
@@ -1001,7 +1005,7 @@ func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[str
 	for _, cmd := range info.Commands {
 		var block strings.Builder
 
-		block.WriteString(genCommandCompletion(cmd, name))
+		block.WriteString(genCommandCompletion(cmd, name, safeName))
 
 		args := cmd.Args
 
@@ -1010,11 +1014,11 @@ func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[str
 		}
 
 		for _, opt := range getBoundOptions(cmd, info) {
-			block.WriteString(genOptionCompletion(opt, opts, conflicts, name, cmd.Name, fileExt))
+			block.WriteString(genOptionCompletion(opt, opts, conflicts, name, cmd.Name, fileExt, safeName))
 		}
 
 		if len(args) != 0 {
-			block.WriteString(genFilesSpec(args, cmd, name, fileExt))
+			block.WriteString(genFilesSpec(args, cmd, name, fileExt, safeName))
 		}
 
 		blocks = append(blocks, strings.TrimSuffix(block.String(), "\n"))
@@ -1024,13 +1028,13 @@ func genCommandsCompletion(info *usage.Info, opts options.Map, conflicts map[str
 }
 
 // genOptionCompletion generates completion for option
-func genOptionCompletion(opt *usage.Option, opts options.Map, conflicts map[string][]optionRef, name, cmd string, fileExt []string) string {
+func genOptionCompletion(opt *usage.Option, opts options.Map, conflicts map[string][]optionRef, name, cmd string, fileExt []string, safeName string) string {
 	var result bytes.Buffer
 
 	optV := getOptionMapValue(opt, opts)
 	isBool := isBoolOption(opt, optV)
 	hasArg := !isBool
-	condition := genOptionCondition(opt, optV, conflicts, cmd, hasArg)
+	condition := genOptionCondition(opt, optV, conflicts, cmd, hasArg, safeName)
 
 	for _, ref := range getOptionNames(opt, optV) {
 		if ref.long == "" {
@@ -1065,7 +1069,7 @@ func genOptionCompletion(opt *usage.Option, opts options.Map, conflicts map[stri
 
 		if hasArg {
 			desc := cleanArgPlaceholder(opt.Arg)
-			fmt.Fprintf(&buf, "-f -a %s ", quoteFishString(genFileAction(fileExt, desc)))
+			fmt.Fprintf(&buf, "-f -a %s ", quoteFishString(genFileAction(fileExt, desc, safeName)))
 		}
 
 		fmt.Fprintf(&buf, "-d %s\n", quoteFishString(cleanDescription(opt.Desc)))
@@ -1077,11 +1081,11 @@ func genOptionCompletion(opt *usage.Option, opts options.Map, conflicts map[stri
 }
 
 // genOptionCondition generates completion condition for option
-func genOptionCondition(opt *usage.Option, optV *options.V, conflicts map[string][]optionRef, cmd string, hasArg bool) string {
-	condition := "__fish_{{COMPNAME_SAFE}}_no_command"
+func genOptionCondition(opt *usage.Option, optV *options.V, conflicts map[string][]optionRef, cmd string, hasArg bool, safeName string) string {
+	condition := "__fish_" + safeName + "_no_command"
 
 	if cmd != "" {
-		condition = "__fish_{{COMPNAME_SAFE}}_using_command " + escapeFishWord(cmd)
+		condition = "__fish_" + safeName + "_using_command " + escapeFishWord(cmd)
 	}
 
 	var excluded []string
@@ -1108,7 +1112,7 @@ func genOptionCondition(opt *usage.Option, optV *options.V, conflicts map[string
 	}
 
 	if len(excluded) != 0 {
-		check := "not __fish_{{COMPNAME_SAFE}}_option_used " + strings.Join(excluded, " ")
+		check := "not __fish_" + safeName + "_option_used " + strings.Join(excluded, " ")
 
 		if hasArg {
 			condition += "; and begin; not string match -q -- '-*' (commandline -ct); or " + check + "; end"
@@ -1121,10 +1125,10 @@ func genOptionCondition(opt *usage.Option, optV *options.V, conflicts map[string
 }
 
 // genCommandCompletion generates completion for command
-func genCommandCompletion(cmd *usage.Command, name string) string {
+func genCommandCompletion(cmd *usage.Command, name string, safeName string) string {
 	var buf bytes.Buffer
 
-	fmt.Fprintf(&buf, "complete -f -n %s ", quoteFishString("__fish_{{COMPNAME_SAFE}}_no_command"))
+	fmt.Fprintf(&buf, "complete -f -n %s ", quoteFishString("__fish_"+safeName+"_no_command"))
 	fmt.Fprintf(&buf, "-c %s ", quoteFishArg(name))
 	fmt.Fprintf(&buf, "-a %s ", quoteFishString(escapeFishWord(cmd.Name)))
 	fmt.Fprintf(&buf, "-d %s\n", quoteFishString(cleanDescription(cmd.Desc)))
