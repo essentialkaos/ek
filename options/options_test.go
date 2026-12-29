@@ -42,6 +42,126 @@ func (s *OptUtilSuite) TestAdd(c *C) {
 	c.Assert(opts.Add("t:test3", &V{}), ErrorMatches, `option "-t" defined 2 or more times`)
 	c.Assert(opts.Add("t:test3", nil), ErrorMatches, `struct for option "--test3" is nil`)
 	c.Assert(opts.Add("tt:test5", &V{Alias: false}), ErrorMatches, `option "--test5" contains unsupported list format of aliases`)
+
+	aliasOpts := NewOptions()
+
+	c.Assert(aliasOpts.Add("a:alpha", &V{}), IsNil)
+	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "a:alias"}), ErrorMatches, `option "-a" defined 2 or more times in option "-b/--beta"`)
+	c.Assert(aliasOpts.Add("b:beta", &V{Alias: "alpha"}), ErrorMatches, `option "--alpha" defined 2 or more times in option "-b/--beta"`)
+	c.Assert(aliasOpts.Add("b:beta", &V{}), IsNil)
+
+	c.Assert(aliasOpts.Add("c:gamma", &V{Alias: "c:gamma c:gamma"}), IsNil)
+}
+
+func (s *OptUtilSuite) TestNameValidation(c *C) {
+	opts := NewOptions()
+
+	validNames := []string{
+		"a",
+		"Z",
+		"0",
+		"my-long-option",
+		"A1-b2-c3",
+		"a-b",
+	}
+
+	for _, name := range validNames {
+		c.Assert(isValidOptionLong(name), Equals, true, Commentf("name %q", name))
+	}
+
+	invalidNames := []string{
+		"",
+		"-",
+		"--",
+		"-a",
+		"a-",
+		"a--b",
+		"a_b",
+		"a.b",
+		"a b",
+		"a$b",
+		"тест",
+	}
+
+	for _, name := range invalidNames {
+		c.Assert(isValidOptionLong(name), Equals, false, Commentf("name %q", name))
+	}
+
+	validShorts := []string{"a", "Z", "0", "nc"}
+
+	for _, name := range validShorts {
+		c.Assert(isValidOptionShort(name), Equals, true, Commentf("name %q", name))
+	}
+
+	invalidShorts := []string{"", "-", "a-b", "a_b", "a.b", "a b", "a$b", "тест"}
+
+	for _, name := range invalidShorts {
+		c.Assert(isValidOptionShort(name), Equals, false, Commentf("name %q", name))
+	}
+
+	c.Assert(opts.Add("my-long-option2", &V{}), IsNil)
+	c.Assert(opts.Add("ab:c-d", &V{}), IsNil)
+	c.Assert(opts.Add("nc:no-color", &V{}), IsNil)
+
+	c.Assert(opts.Add("-test", &V{}), ErrorMatches, `option "---test" has invalid name`)
+	c.Assert(opts.Add("test-", &V{}), ErrorMatches, `option "--test-" has invalid name`)
+	c.Assert(opts.Add("my--test", &V{}), ErrorMatches, `option "--my--test" has invalid name`)
+	c.Assert(opts.Add("my_test", &V{}), ErrorMatches, `option "--my_test" has invalid name`)
+	c.Assert(opts.Add("my.test", &V{}), ErrorMatches, `option "--my.test" has invalid name`)
+	c.Assert(opts.Add("my test", &V{}), ErrorMatches, `option "--my test" has invalid name`)
+	c.Assert(opts.Add("тест", &V{}), ErrorMatches, `option "--тест" has invalid name`)
+	c.Assert(opts.Add("t:test_", &V{}), ErrorMatches, `option "--test_" has invalid name`)
+	c.Assert(opts.Add("a_b:test", &V{}), ErrorMatches, `option "-a_b" has invalid name`)
+	c.Assert(opts.Add("a-b:test", &V{}), ErrorMatches, `option "-a-b" has invalid name`)
+	c.Assert(opts.Add("a-:test", &V{}), ErrorMatches, `option "-a-" has invalid name`)
+	c.Assert(opts.Add("a--b:test", &V{}), ErrorMatches, `option "-a--b" has invalid name`)
+	c.Assert(opts.Add("abc:foo", &V{}), ErrorMatches, `option "-abc" has invalid name`)
+
+	c.Assert(opts.Add("ok:option", &V{Alias: "bad_name"}), ErrorMatches, `option "--bad_name" has invalid name in option "-ok/--option"`)
+	c.Assert(opts.Add("ok:option", &V{Alias: "x:valid a_b:other"}), ErrorMatches, `option "-a_b" has invalid name in option "-ok/--option"`)
+	c.Assert(opts.Add("ok:option", &V{Alias: []string{""}}), ErrorMatches, `option "--" has invalid name in option "-ok/--option"`)
+	c.Assert(opts.full["option"], IsNil)
+	c.Assert(opts.short["ok"], Equals, "")
+
+	c.Assert(opts.AddMap(Map{"bad_name": {}}), HasLen, 1)
+	c.Assert(opts.full["bad_name"], IsNil)
+
+	m := Map{}
+
+	c.Assert(func() { m.Set("bad_name", &V{}) }, PanicMatches, `option "--bad_name" has invalid name`)
+	c.Assert(func() { m.Set("a_b:test", &V{}) }, PanicMatches, `option "-a_b" has invalid name`)
+	c.Assert(func() { m.Set("test", &V{Alias: "bad_name"}) }, PanicMatches, `option "--bad_name" has invalid name in option "--test"`)
+	c.Assert(func() { m.Set("test", &V{Alias: false}) }, PanicMatches, `option "--test" contains unsupported list format of aliases`)
+	c.Assert(func() { m.Set("test", &V{Alias: "x:extra"}) }, NotPanics)
+
+	c.Assert(ValidateOptionName("my-long-option", "nc"), IsNil)
+	c.Assert(ValidateOptionName("my-long-option", ""), IsNil)
+	c.Assert(ValidateOptionName("bad_name", ""), ErrorMatches, `option "--bad_name" has invalid name`)
+	c.Assert(ValidateOptionName("my-long-option", "a_b"), ErrorMatches, `option "-a_b" has invalid name`)
+	c.Assert(ValidateOptionName("my-long-option", "abc"), ErrorMatches, `option "-abc" has invalid name`)
+	c.Assert(ValidateOptionName("", ""), ErrorMatches, `option "--" has invalid name`)
+	c.Assert(ValidateOptionName("my-long-option", "a_b"), FitsTypeOf, OptionError{})
+
+	parseOpts := NewOptions()
+
+	c.Assert(parseOpts.Add("nc:no-color", &V{Type: BOOL}), IsNil)
+
+	args, errs := parseOpts.Parse([]string{"-nc"})
+
+	c.Assert(errs, HasLen, 0)
+	c.Assert(args, HasLen, 0)
+	c.Assert(parseOpts.Has("no-color"), Equals, true)
+
+	aliasParseOpts := NewOptions()
+
+	c.Assert(aliasParseOpts.Add("a:alpha", &V{Type: BOOL, Alias: "b:beta"}), IsNil)
+
+	aliasArgs, aliasErrs := aliasParseOpts.Parse([]string{"--beta", "-a"})
+
+	c.Assert(aliasErrs, HasLen, 0)
+	c.Assert(aliasArgs, HasLen, 0)
+	c.Assert(aliasParseOpts.Has("alpha"), Equals, true)
+	c.Assert(aliasParseOpts.Has("beta"), Equals, true)
 }
 
 func (s *OptUtilSuite) TestMap(c *C) {
@@ -59,6 +179,8 @@ func (s *OptUtilSuite) TestMap(c *C) {
 
 	c.Assert(func() { m.Set("test", &V{}) }, NotPanics)
 	c.Assert(func() { m.SetIf(true, "test", &V{}) }, NotPanics)
+	c.Assert(func() { m.Set("nc:no-color", &V{Type: BOOL}) }, NotPanics)
+	c.Assert(m["nc:no-color"], NotNil)
 	c.Assert(m.Delete("test"), Equals, true)
 }
 

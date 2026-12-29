@@ -27,6 +27,9 @@ var _ = Suite(&NetUtilSuite{})
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 func (s *NetUtilSuite) TestCommon(c *C) {
+	oldProcRouteFile := procRouteFile
+	defer func() { procRouteFile = oldProcRouteFile }()
+
 	c.Assert(getDefaultRouteInterface(), Not(Equals), "")
 
 	procRouteFile = "/tmp/not-exist"

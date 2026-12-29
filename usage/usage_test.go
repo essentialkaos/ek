@@ -8,10 +8,14 @@ package usage
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"io"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/essentialkaos/ek/v14/fmtc"
+	"github.com/essentialkaos/ek/v14/strutil"
 
 	. "github.com/essentialkaos/check"
 )
@@ -229,6 +233,99 @@ func (s *UsageSuite) TestSeparator(c *C) {
 	c.Assert(getSeparator(5, 10, false), Equals, "       ")
 	c.Assert(getSeparator(5, 10, true), Equals, " {s-}.....{!} ")
 	c.Assert(getSeparator(100, 10, true), Equals, "  ")
+}
+
+func (s *UsageSuite) TestOptionalArgs(c *C) {
+	origDisableColors := fmtc.DisableColors
+	defer func() { fmtc.DisableColors = origDisableColors }()
+
+	fmtc.DisableColors = false
+	c.Assert(printArgs("file", "?mode"), Equals, fmtc.Render("{s}file{!} {s-}[mode]{!}"))
+	c.Assert(printArgs("?arg1", "?arg2"), Equals, fmtc.Render("{s-}[arg1]{!} {s-}[arg2]{!}"))
+	c.Assert(getCommandSize(&Command{Name: "remove", Args: []string{"file", "?mode"}}), Equals, 20)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "?mode"}), Equals, 16)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 20)
+
+	fmtc.DisableColors = true
+	c.Assert(printArgs("file", "?mode"), Equals, "file [mode]")
+	c.Assert(printArgs("?arg1", "?arg2"), Equals, "[arg1] [arg2]")
+	c.Assert(getCommandSize(&Command{Name: "remove", Args: []string{"file", "?mode"}}), Equals, 20)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "?mode"}), Equals, 16)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 20)
+
+	info := NewInfo("")
+
+	multi := info.AddOption("m:mode", "Mode", "file", "?mode")
+	c.Assert(multi.Arg, Equals, "file")
+	c.Assert(getOptionSize(multi), Equals, 14)
+	c.Assert(printArgs(multi.Arg), Equals, "file")
+
+	word := info.AddOption("c:config", "Config", "?path to file")
+	c.Assert(word.Arg, Equals, "?path to file")
+	c.Assert(getOptionSize(word), Equals, 26)
+	c.Assert(printArgs(word.Arg), Equals, "[path to file]")
+
+	blank := info.AddOption("b:blank", "Blank", " ")
+	c.Assert(blank.Arg, Equals, "")
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: " "}), Equals, 9)
+
+	c.Assert(getArgSize("file"), Equals, 5)
+	c.Assert(getArgSize("?mode"), Equals, 7)
+	c.Assert(getArgSize("?文件"), Equals, 7)
+	c.Assert(getArgSize("文件"), Equals, 5)
+	c.Assert(getArgSize("?{*b}arg{!}"), Equals, 6)
+}
+
+func (s *UsageSuite) TestRenderedAlignment(c *C) {
+	origDisableColors := fmtc.DisableColors
+	defer func() { fmtc.DisableColors = origDisableColors }()
+
+	fmtc.DisableColors = true
+
+	info := NewInfo("app")
+	info.AddOption("f:file", "File option", "file")
+	info.AddOption("m:mode", "Mode option", "?mode")
+	info.AddOption("w:wide", "Wide option", "?文件")
+
+	output := captureStdout(c, func() { info.Print() })
+	lines := strings.Split(output, "\n")
+
+	descColumn := func(needle string) int {
+		for _, line := range lines {
+			if idx := strings.Index(line, needle); idx >= 0 {
+				return strutil.LenVisual(line[:idx])
+			}
+		}
+
+		return -1
+	}
+
+	fileCol := descColumn("File option")
+	c.Assert(fileCol, Not(Equals), -1)
+	c.Assert(descColumn("Mode option"), Equals, fileCol)
+	c.Assert(descColumn("Wide option"), Equals, fileCol)
+
+	usageInfo := NewInfo("app", "file", "?mode")
+	usageOutput := captureStdout(c, func() { usageInfo.Print() })
+	c.Assert(strings.Contains(usageOutput, "app file [mode]"), Equals, true)
+}
+
+// captureStdout runs fn with os.Stdout redirected and returns output
+func captureStdout(c *C, fn func()) string {
+	oldStdout := os.Stdout
+	r, w, err := os.Pipe()
+	c.Assert(err, IsNil)
+	os.Stdout = w
+	defer func() { os.Stdout = oldStdout }()
+
+	fn()
+	c.Assert(w.Close(), IsNil)
+
+	data, err := io.ReadAll(r)
+	c.Assert(err, IsNil)
+	c.Assert(r.Close(), IsNil)
+
+	return string(data)
 }
 
 func (s *UsageSuite) TestStringEval(c *C) {

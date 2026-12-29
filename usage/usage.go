@@ -275,20 +275,31 @@ func (i *Info) AddCommand(name, desc any, args ...any) *Command {
 }
 
 // AddOption registers a new option. Name must be in "short:long" or "long" format.
-// Optional args define the option's argument placeholder; prefix with "?" to mark
-// as optional.
+// Optional args define the option's argument placeholder; only the first argument
+// is used. Prefix the placeholder with "?" to mark it as optional.
 func (i *Info) AddOption(name, desc any, args ...any) *Option {
 	if i == nil || name == "" || desc == "" {
 		return nil
 	}
 
 	long, short := parseOptionName(evalString(name))
+	argList := evalStrings(args)
+
+	var arg string
+
+	if len(argList) != 0 {
+		arg = argList[0]
+
+		if strings.TrimSpace(arg) == "" {
+			arg = ""
+		}
+	}
 
 	opt := &Option{
 		Long:  long,
 		Short: short,
 		Desc:  evalString(desc),
-		Arg:   strings.Join(evalStrings(args), " "),
+		Arg:   arg,
 		info:  i,
 	}
 
@@ -552,7 +563,7 @@ func (o *Option) Print() {
 
 	fmtc.Printf("  " + formatOptionName(o, colorTag))
 
-	if o.Arg != "" {
+	if strings.TrimSpace(o.Arg) != "" {
 		fmtc.Print(" " + printArgs(o.Arg))
 	}
 
@@ -773,19 +784,38 @@ func printExamples(info *Info) {
 	}
 }
 
-// printArgs prints arguments with colors
+// printArgs prints arguments with colors. Optional arguments are enclosed in
+// brackets.
 func printArgs(args ...string) string {
 	var result strings.Builder
 
 	for _, a := range args {
 		if strings.HasPrefix(a, "?") {
-			result.WriteString("{s-}" + a[1:] + "{!} ")
+			result.WriteString("{s-}[" + a[1:] + "]{!} ")
 		} else {
 			result.WriteString("{s}" + a + "{!} ")
 		}
 	}
 
 	return fmtc.Sprint(strings.TrimRight(result.String(), " "))
+}
+
+// getArgSize returns the rendered width of the argument placeholder, including
+// the space separating it from the previous token
+func getArgSize(arg string) int {
+	optional := strings.HasPrefix(arg, "?")
+
+	if optional {
+		arg = arg[1:]
+	}
+
+	size := strutil.LenVisual(fmtc.Clean(arg)) + 1
+
+	if optional {
+		size += 2
+	}
+
+	return size
 }
 
 // getRawVersion prints raw (just numbers) version info
@@ -899,11 +929,7 @@ func getCommandSize(cmd *Command) int {
 	size := strutil.Len(cmd.Name) + 2
 
 	for _, arg := range cmd.Args {
-		if strings.HasPrefix(arg, "?") {
-			size += strutil.Len(arg)
-		} else {
-			size += strutil.Len(arg) + 1
-		}
+		size += getArgSize(arg)
 	}
 
 	return size
@@ -919,12 +945,8 @@ func getOptionSize(opt *Option) int {
 		size += strutil.Len(opt.Long) + 1
 	}
 
-	if opt.Arg != "" {
-		size += strutil.Len(opt.Arg)
-
-		if !strings.HasPrefix(opt.Arg, "?") {
-			size++
-		}
+	if strings.TrimSpace(opt.Arg) != "" {
+		size += getArgSize(opt.Arg)
 	}
 
 	return size
