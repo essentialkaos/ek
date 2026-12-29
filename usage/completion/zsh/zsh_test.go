@@ -563,10 +563,28 @@ func (s *ZSHSuite) TestAliases(c *C) {
 	c.Assert(strings.Contains(data,
 		`'(-e --example --about -h --help -u --usage)'{-e,--example}'[Example option]'`),
 		Equals, true)
+
+	info.AddOption("s:size", "Size", "size")
+
+	opts["s:size"] = &options.V{Type: options.STRING, Alias: "z:size"}
+
+	data = Generate(info, opts, "test")
+
+	c.Assert(strings.Contains(data,
+		`'(-s --size -z)'{-s=,--size=,-z=}'[Size]:size:_files'`),
+		Equals, true)
 }
 
 func (s *ZSHSuite) TestConflicts(c *C) {
 	c.Assert(getConflictMap(nil), HasLen, 0)
+	c.Assert(dedupeOptionRefs([]optionRef{
+		{long: "size", short: "s"},
+		{long: "size", short: "s"},
+		{long: "size", short: "z"},
+	}), DeepEquals, []optionRef{
+		{long: "size", short: "s"},
+		{long: "size", short: "z"},
+	})
 
 	conflicts := getConflictMap(options.Map{
 		"a:alpha": {Conflicts: []string{"b:beta", "gamma"}},
@@ -624,6 +642,16 @@ func (s *ZSHSuite) TestConflicts(c *C) {
 	c.Assert(conflicts["beta"], DeepEquals, []optionRef{
 		{long: "alpha", short: "a"},
 		{long: "extra", short: "x"},
+	})
+
+	conflicts = getConflictMap(options.Map{
+		"a:alpha": {Conflicts: "s:size"},
+		"s:size":  {Alias: "z:size"},
+	})
+
+	c.Assert(conflicts["alpha"], DeepEquals, []optionRef{
+		{long: "size", short: "s"},
+		{long: "size", short: "z"},
 	})
 }
 

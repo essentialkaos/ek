@@ -265,7 +265,7 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 				name += "="
 			}
 
-			specNames = append(specNames, name)
+			specNames = appendUnique(specNames, name)
 		}
 
 		if ref.long != "" {
@@ -275,7 +275,7 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 				name += "="
 			}
 
-			specNames = append(specNames, name)
+			specNames = appendUnique(specNames, name)
 		}
 	}
 
@@ -460,14 +460,14 @@ func appendValidOptionRef(refs []optionRef, long, short string) []optionRef {
 func dedupeOptionRefs(refs []optionRef) []optionRef {
 	var result []optionRef
 
-	seen := make(map[string]bool)
+	seen := make(map[optionRef]bool)
 
 	for _, ref := range refs {
-		if seen[ref.long] {
+		if seen[ref] {
 			continue
 		}
 
-		seen[ref.long] = true
+		seen[ref] = true
 		result = append(result, ref)
 	}
 
@@ -517,7 +517,7 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 	}
 
 	result := make(map[string][]optionRef)
-	seen := make(map[string]map[string]bool)
+	seen := make(map[string]map[optionRef]bool)
 
 	add := func(fromLong string, refs []optionRef) {
 		if fromLong == "" {
@@ -530,14 +530,14 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 			}
 
 			if seen[fromLong] == nil {
-				seen[fromLong] = make(map[string]bool)
+				seen[fromLong] = make(map[optionRef]bool)
 			}
 
-			if seen[fromLong][ref.long] {
+			if seen[fromLong][ref] {
 				continue
 			}
 
-			seen[fromLong][ref.long] = true
+			seen[fromLong][ref] = true
 			result[fromLong] = append(result[fromLong], ref)
 		}
 	}
@@ -591,7 +591,13 @@ func getConflictMap(opts options.Map) map[string][]optionRef {
 
 	for long := range result {
 		sort.Slice(result[long], func(i, j int) bool {
-			return sortutil.NaturalLess(result[long][i].long, result[long][j].long)
+			left, right := result[long][i], result[long][j]
+
+			if left.long == right.long {
+				return left.short < right.short
+			}
+
+			return sortutil.NaturalLess(left.long, right.long)
 		})
 	}
 
@@ -613,14 +619,25 @@ func parseOptionList(opts any) []string {
 // appendOptionRef appends option tokens to exclusion list
 func appendOptionRef(parts []string, short, long string) []string {
 	if short != "" {
-		parts = append(parts, "-"+short)
+		parts = appendUnique(parts, "-"+short)
 	}
 
 	if long != "" {
-		parts = append(parts, "--"+long)
+		parts = appendUnique(parts, "--"+long)
 	}
 
 	return parts
+}
+
+// appendUnique appends string to slice if it is not already present
+func appendUnique(parts []string, value string) []string {
+	for _, part := range parts {
+		if part == value {
+			return parts
+		}
+	}
+
+	return append(parts, value)
 }
 
 // isCommandHandlersRequired returns true if commands need dedicated handlers
