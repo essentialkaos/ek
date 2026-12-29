@@ -22,6 +22,7 @@ import (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// _FISH_TEMPLATE is fish completion template
 const _FISH_TEMPLATE = `# Completion for {{COMPNAME}}
 # This completion is automatically generated
 
@@ -140,16 +141,18 @@ end
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// ////////////////////////////////////////////////////////////////////////////////// //
-
 // Generate generates fish completion code. Optional fileExt arguments define
-// file extensions accepted as positional arguments and option values. If
-// multiple extensions are given, files matching any of them are offered.
+// file extensions or glob patterns for extensions accepted as positional
+// arguments and option values; matching is case-insensitive. If multiple
+// extensions are given, files matching any of them are offered.
 func Generate(info *usage.Info, name string, fileExt ...string) string {
 	return GenerateWithOptions(info, nil, name, fileExt...)
 }
 
-// GenerateWithOptions generates fish completion code using options map metadata
+// GenerateWithOptions generates fish completion code using options map metadata.
+// Optional fileExt arguments define file extensions or glob patterns for
+// extensions accepted as positional arguments and option values; matching is
+// case-insensitive.
 func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileExt ...string) string {
 	conflicts := getConflictMap(opts)
 	argTokens := genOptionArgTokens(info, opts)
@@ -158,7 +161,9 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 	return strings.NewReplacer(
 		"{{COMMAND_NAMES}}", genCommandNames(info),
 		"{{OPTION_ARG_TOKENS}}", argTokens,
-		"{{HELPER_FUNCS}}", genHelperFuncs(info, opts, argTokens, fileExt, needsFilesHelper(info, opts, fileExt), safeName),
+		"{{HELPER_FUNCS}}", genHelperFuncs(
+			info, opts, argTokens, fileExt, needsFilesHelper(info, opts), safeName,
+		),
 		"{{GLOBAL_OPTS}}", genGlobalOptionCompletion(info, opts, conflicts, name, fileExt, safeName),
 		"{{COMMANDS}}", genCommandsCompletion(info, opts, conflicts, name, fileExt, safeName),
 		"{{COMPNAME}}", sanitizeComment(name),
@@ -503,7 +508,9 @@ end`
 func genHelperFuncs(info *usage.Info, opts options.Map, argTokens string, fileExt []string, needFiles bool, safeName string) string {
 	var funcs []string
 
-	if fn := genOptionUsedFunc(opts, argTokens, safeName); fn != "" {
+	fn := genOptionUsedFunc(opts, argTokens, safeName)
+
+	if fn != "" {
 		funcs = append(funcs, fn)
 	}
 
@@ -767,7 +774,7 @@ end`
 }
 
 // needsFilesHelper returns true if generated completion needs file helper
-func needsFilesHelper(info *usage.Info, opts options.Map, fileExt []string) bool {
+func needsFilesHelper(info *usage.Info, opts options.Map) bool {
 	if len(info.Args) != 0 {
 		return true
 	}
@@ -848,19 +855,6 @@ func cleanArgPlaceholder(arg string) string {
 	}
 
 	return cleanDescription(arg)
-}
-
-// hasRestArg returns true if argument list has rest argument marker
-func hasRestArg(args []string) bool {
-	for _, arg := range args {
-		arg = strings.TrimPrefix(arg, "?")
-
-		if strings.HasSuffix(arg, "…") || strings.HasSuffix(arg, "...") {
-			return true
-		}
-	}
-
-	return false
 }
 
 // quoteFishString returns a single-quoted fish string
