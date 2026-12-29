@@ -187,7 +187,14 @@ func (s *ZSHSuite) TestAuxi(c *C) {
 	data = Generate(info, nil, "test", "txt")
 
 	c.Assert(strings.Contains(data, `    '1: :_test_cmds' \`), Equals, true)
-	c.Assert(strings.Contains(data, `    '1:files:_files -g "*.(#i)txt"' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data, `    '*:: :->cmd_args' && ret=0`), Equals, true)
+	c.Assert(strings.Contains(data,
+		"      *)\n"+
+			"        _arguments -S \\\n"+
+			"          '1:files:_files -g \"*.(#i)txt\"' && ret=0\n"+
+			"        ;;\n"),
+		Equals, true)
+	c.Assert(strings.Contains(data, "\n    '1:files:"), Equals, false)
 }
 
 func (s *ZSHSuite) TestCommandHandlers(c *C) {
@@ -253,6 +260,9 @@ func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
 	argsInfo := usage.NewInfo("")
 	argsInfo.AddCommand("read", "Read file", "file")
 
+	globalArgsInfo := usage.NewInfo("", "file")
+	globalArgsInfo.AddCommand("clean", "Clean command")
+
 	cases := []runtimeCase{
 		{info: info, opts: opts, keys: "mycmd cl", fileExt: []string{"txt"}, contains: "mycmd clean"},
 		{info: info, opts: opts, keys: "mycmd --al", fileExt: []string{"txt"}, contains: "mycmd --alpha"},
@@ -266,6 +276,8 @@ func (s *ZSHSuite) TestRuntimeCompletions(c *C) {
 		{info: info, opts: opts, keys: "mycmd -- --al", fileExt: []string{"txt"}, notContains: "mycmd --alpha"},
 		{info: info, opts: opts, keys: "mycmd print b", fileExt: []string{"txt", "go"}, contains: "mycmd print b.go"},
 		{info: argsInfo, keys: "mycmd read a", fileExt: []string{"txt"}, contains: "mycmd read a.txt"},
+		{info: globalArgsInfo, keys: "mycmd cl", fileExt: []string{"txt"}, contains: "mycmd clean"},
+		{info: globalArgsInfo, keys: "mycmd clean a", fileExt: []string{"txt"}, contains: "mycmd clean a.txt"},
 	}
 
 	results := make([]runtimeResult, len(cases))

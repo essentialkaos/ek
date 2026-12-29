@@ -174,10 +174,8 @@ func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob string) st
 	if len(info.Commands) != 0 {
 		result += "    '1: :_{{COMPNAME_SAFE}}_cmds' \\\n"
 
-		if isCommandHandlersRequired(info) {
+		if isCommandHandlersRequired(info) || filesSpec != "" {
 			result += "    '*:: :->cmd_args' \\\n"
-		} else if filesSpec != "" {
-			result += "    " + filesSpec + " \\\n"
 		}
 	} else if filesSpec != "" {
 		result += "    " + filesSpec + " \\\n"
@@ -312,11 +310,12 @@ func getOptionArgMessage(opt *usage.Option) string {
 
 // genCommandsHandlers generates handlers for commands
 func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) string {
-	if !isCommandHandlersRequired(info) {
+	filesSpec := genFilesSpec(info, fileGlob)
+
+	if !isCommandHandlersRequired(info) && filesSpec == "" {
 		return ""
 	}
 
-	filesSpec := genFilesSpec(info, fileGlob)
 	conflicts := getConflictMap(opts)
 
 	result := "\n  if [[ $state == cmd_args ]]; then\n"
