@@ -16,6 +16,8 @@ import (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// Signal codes are placeholders with arbitrary values on unsupported platforms;
+// do not compare, serialize, or rely on their numeric values
 const (
 	ABRT   = syscall.Signal(0)  // ❗ ABRT signal code
 	ALRM   = syscall.Signal(1)  // ❗ ALRM signal code
