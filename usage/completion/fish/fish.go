@@ -845,7 +845,7 @@ func cleanArgPlaceholder(arg string) string {
 		arg = strings.TrimSuffix(arg, "...")
 	}
 
-	return arg
+	return cleanDescription(arg)
 }
 
 // hasRestArg returns true if argument list has rest argument marker

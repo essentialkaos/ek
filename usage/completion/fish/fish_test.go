@@ -604,6 +604,10 @@ func (s *FishSuite) TestFileCompletion(c *C) {
 	c.Assert(cleanArgPlaceholder("file"), Equals, "file")
 	c.Assert(cleanArgPlaceholder("?file..."), Equals, "file")
 	c.Assert(cleanArgPlaceholder("file…"), Equals, "file")
+	c.Assert(cleanArgPlaceholder("file\targ"), Equals, "file arg")
+	c.Assert(cleanArgPlaceholder("file\narg"), Equals, "file arg")
+	c.Assert(cleanArgPlaceholder("file\x01arg"), Equals, "filearg")
+	c.Assert(cleanArgPlaceholder("?{*}file{!}"), Equals, "file")
 
 	info := usage.NewInfo("", "file")
 
