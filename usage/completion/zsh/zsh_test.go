@@ -639,11 +639,13 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(escapeSpecArg("a:b"), Equals, `a\:b`)
 	c.Assert(escapeSpecArg(`a\:b`), Equals, `a\\\:b`)
 	c.Assert(escapeDescribeName(`a:b\c`), Equals, `a\:b\\c`)
+	c.Assert(escapeDescribeDescription(`Path C:\temp`), Equals, `Path C:\\temp`)
 	c.Assert(genFilesAction(`a"$(id)`), Equals, `_files -g "a\"\$(id)"`)
 
 	info := usage.NewInfo("", "files")
 
 	info.AddCommand("clean", "Don't [clean]")
+	info.AddCommand("copy", `Path C:\temp`)
 	info.AddOption("f:file", "User's [file]\npath", "path:name")
 	info.BoundOptions("clean", "f:file")
 
@@ -655,6 +657,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(strings.Contains(data, `'(-f --file)'{-f=,--file=}'[User'\''s \[file\] path]:path\:name:_files -g "*.(#i)txt"'`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean')`), Equals, true)
 	c.Assert(strings.Contains(data, `'clean:Don'\''t [clean]'`), Equals, true)
+	c.Assert(strings.Contains(data, `'copy:Path C:\\temp'`), Equals, true)
 
 	data = Generate(usage.NewInfo(""), nil, "my\napp")
 	c.Assert(strings.Contains(data, "#compdef my_app\n"), Equals, true)

@@ -413,7 +413,7 @@ func genCommandsFunc(info *usage.Info) string {
 	result += "  commands=(\n"
 
 	for _, cmd := range info.Commands {
-		entry := escapeDescribeName(cmd.Name) + ":" + cleanDescription(cmd.Desc)
+		entry := escapeDescribeName(cmd.Name) + ":" + escapeDescribeDescription(cmd.Desc)
 		result += "    " + quoteZshString(entry) + "\n"
 	}
 
@@ -770,6 +770,14 @@ func escapeSpecDescription(s string) string {
 func escapeSpecArg(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	return strings.ReplaceAll(s, ":", `\:`)
+}
+
+// escapeDescribeDescription escapes completion description for _describe entries
+func escapeDescribeDescription(s string) string {
+	s = cleanDescription(s)
+	s = strings.ReplaceAll(s, `\`, `\\`)
+
+	return s
 }
 
 // escapeDescribeName escapes completion name for _describe entries
