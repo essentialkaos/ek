@@ -702,6 +702,7 @@ func escapeSpecDescription(s string) string {
 
 // escapeSpecArg escapes argument specification text for _arguments
 func escapeSpecArg(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
 	return strings.ReplaceAll(s, ":", `\:`)
 }
 

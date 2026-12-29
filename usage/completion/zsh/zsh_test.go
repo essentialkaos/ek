@@ -605,6 +605,7 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(cleanDescription("A {*b}bold{!}\nnext"), Equals, "A bold next")
 	c.Assert(escapeSpecDescription(`Path [user's] \test`), Equals, `Path \[user's\] \\test`)
 	c.Assert(escapeSpecArg("a:b"), Equals, `a\:b`)
+	c.Assert(escapeSpecArg(`a\:b`), Equals, `a\\\:b`)
 	c.Assert(escapeDescribeName(`a:b\c`), Equals, `a\:b\\c`)
 	c.Assert(genFilesAction(`a"$(id)`), Equals, `_files -g "a\"\$(id)"`)
 
@@ -651,6 +652,14 @@ func (s *ZSHSuite) TestEscaping(c *C) {
 	c.Assert(strings.Contains(data, "--good-alias"), Equals, true)
 	c.Assert(strings.Contains(data, "--alpha"), Equals, true)
 	c.Assert(strings.Contains(data, "--extra"), Equals, true)
+
+	info = usage.NewInfo("", `path\:$(touch /tmp/pwn)`)
+	info.AddOption("c:colon", "Colon option", `a\:$(touch /tmp/pwn)`)
+
+	data = Generate(info, nil, "test")
+
+	c.Assert(strings.Contains(data, `path\\\:$(touch /tmp/pwn)`), Equals, true)
+	c.Assert(strings.Contains(data, `a\\\:$(touch /tmp/pwn)`), Equals, true)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
