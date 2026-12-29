@@ -8,14 +8,16 @@ package usage
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"io"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
-	. "github.com/essentialkaos/check"
-
 	"github.com/essentialkaos/ek/v14/fmtc"
+	"github.com/essentialkaos/ek/v14/strutil"
+
+	. "github.com/essentialkaos/check"
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -272,6 +274,58 @@ func (s *UsageSuite) TestOptionalArgs(c *C) {
 	c.Assert(getArgSize("?文件"), Equals, 7)
 	c.Assert(getArgSize("文件"), Equals, 5)
 	c.Assert(getArgSize("?{*b}arg{!}"), Equals, 6)
+}
+
+func (s *UsageSuite) TestRenderedAlignment(c *C) {
+	origDisableColors := fmtc.DisableColors
+	defer func() { fmtc.DisableColors = origDisableColors }()
+
+	fmtc.DisableColors = true
+
+	info := NewInfo("app")
+	info.AddOption("f:file", "File option", "file")
+	info.AddOption("m:mode", "Mode option", "?mode")
+	info.AddOption("w:wide", "Wide option", "?文件")
+
+	output := captureStdout(c, func() { info.Print() })
+	lines := strings.Split(output, "\n")
+
+	descColumn := func(needle string) int {
+		for _, line := range lines {
+			if idx := strings.Index(line, needle); idx >= 0 {
+				return strutil.LenVisual(line[:idx])
+			}
+		}
+
+		return -1
+	}
+
+	fileCol := descColumn("File option")
+	c.Assert(fileCol, Not(Equals), -1)
+	c.Assert(descColumn("Mode option"), Equals, fileCol)
+	c.Assert(descColumn("Wide option"), Equals, fileCol)
+
+	usageInfo := NewInfo("app", "file", "?mode")
+	usageOutput := captureStdout(c, func() { usageInfo.Print() })
+	c.Assert(strings.Contains(usageOutput, "app file [mode]"), Equals, true)
+}
+
+// captureStdout runs fn with os.Stdout redirected and returns output
+func captureStdout(c *C, fn func()) string {
+	oldStdout := os.Stdout
+	r, w, err := os.Pipe()
+	c.Assert(err, IsNil)
+	os.Stdout = w
+	defer func() { os.Stdout = oldStdout }()
+
+	fn()
+	c.Assert(w.Close(), IsNil)
+
+	data, err := io.ReadAll(r)
+	c.Assert(err, IsNil)
+	c.Assert(r.Close(), IsNil)
+
+	return string(data)
 }
 
 func (s *UsageSuite) TestStringEval(c *C) {
