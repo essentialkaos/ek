@@ -179,8 +179,8 @@ func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob string) st
 	nonGlobalOptions := make(map[string]bool)
 
 	for _, cmd := range info.Commands {
-		for _, opt := range cmd.BoundOptions {
-			nonGlobalOptions[opt] = true
+		for _, opt := range getBoundOptions(cmd, info, opts) {
+			nonGlobalOptions[opt.Long] = true
 		}
 	}
 
@@ -199,7 +199,7 @@ func genGlobalOptionList(info *usage.Info, opts options.Map, fileGlob string) st
 	if len(info.Commands) != 0 {
 		result += "    '1: :_{{COMPNAME_SAFE}}_cmds' \\\n"
 
-		if isCommandHandlersRequired(info) || filesSpec != "" {
+		if isCommandHandlersRequired(info, opts) || filesSpec != "" {
 			result += "    '*:: :->cmd_args' \\\n"
 		}
 	} else if filesSpec != "" {
@@ -337,7 +337,7 @@ func getOptionArgMessage(opt *usage.Option) string {
 func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) string {
 	filesSpec := genFilesSpec(info, fileGlob)
 
-	if !isCommandHandlersRequired(info) && filesSpec == "" {
+	if !isCommandHandlersRequired(info, opts) && filesSpec == "" {
 		return ""
 	}
 
@@ -347,7 +347,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map, fileGlob string) st
 	result += "    case $words[1] in\n"
 
 	for _, cmd := range info.Commands {
-		hasBoundOptions := len(getBoundOptions(cmd, info)) != 0
+		hasBoundOptions := len(getBoundOptions(cmd, info, opts)) != 0
 		hasArgs := len(cmd.Args) != 0
 
 		if !hasBoundOptions && !hasArgs {
@@ -377,7 +377,7 @@ func genCommandHandler(cmd *usage.Command, info *usage.Info, opts options.Map, f
 
 	var specs string
 
-	for _, opt := range getBoundOptions(cmd, info) {
+	for _, opt := range getBoundOptions(cmd, info, opts) {
 		specs += genOptionDesc(opt, opts, 10, fileGlob, conflicts)
 	}
 
@@ -624,9 +624,9 @@ func appendOptionRef(parts []string, short, long string) []string {
 }
 
 // isCommandHandlersRequired returns true if commands need dedicated handlers
-func isCommandHandlersRequired(info *usage.Info) bool {
+func isCommandHandlersRequired(info *usage.Info, opts options.Map) bool {
 	for _, cmd := range info.Commands {
-		if len(getBoundOptions(cmd, info)) != 0 || len(cmd.Args) != 0 {
+		if len(getBoundOptions(cmd, info, opts)) != 0 || len(cmd.Args) != 0 {
 			return true
 		}
 	}
@@ -635,13 +635,13 @@ func isCommandHandlersRequired(info *usage.Info) bool {
 }
 
 // getBoundOptions returns resolved and deduplicated options bound to command
-func getBoundOptions(cmd *usage.Command, info *usage.Info) []*usage.Option {
+func getBoundOptions(cmd *usage.Command, info *usage.Info, opts options.Map) []*usage.Option {
 	var result []*usage.Option
 
 	seen := make(map[string]bool)
 
 	for _, optName := range cmd.BoundOptions {
-		opt := info.GetOption(optName)
+		opt := resolveBoundOption(optName, info, opts)
 
 		if opt == nil || seen[opt.Long] {
 			continue
@@ -652,6 +652,38 @@ func getBoundOptions(cmd *usage.Command, info *usage.Info) []*usage.Option {
 	}
 
 	return result
+}
+
+// resolveBoundOption returns usage option for the given bound option name,
+// resolving aliases from options map
+func resolveBoundOption(name string, info *usage.Info, opts options.Map) *usage.Option {
+	if opt := info.GetOption(name); opt != nil {
+		return opt
+	}
+
+	if opts == nil {
+		return nil
+	}
+
+	for mapName := range opts {
+		optV := opts[mapName]
+
+		if optV == nil {
+			continue
+		}
+
+		primaryLong, _ := options.ParseOptionName(mapName)
+
+		for _, aliasName := range parseOptionList(optV.Alias) {
+			aliasLong, _ := options.ParseOptionName(aliasName)
+
+			if aliasLong == name {
+				return info.GetOption(primaryLong)
+			}
+		}
+	}
+
+	return nil
 }
 
 // getOptionMapValue returns options metadata for the given option

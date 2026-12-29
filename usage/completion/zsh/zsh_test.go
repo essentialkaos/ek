@@ -211,12 +211,12 @@ func (s *ZSHSuite) TestCommandHandlers(c *C) {
 	info.BoundOptions("clean", "unknown")
 	info.BoundOptions("run", "unknown")
 
-	c.Assert(isCommandHandlersRequired(info), Equals, false)
+	c.Assert(isCommandHandlersRequired(info, nil), Equals, false)
 	c.Assert(genCommandsHandlers(info, nil, ""), Equals, "")
 
 	info.BoundOptions("clean", "d:dir", "d:dir", "unknown")
 
-	c.Assert(isCommandHandlersRequired(info), Equals, true)
+	c.Assert(isCommandHandlersRequired(info, nil), Equals, true)
 	c.Assert(genCommandsHandlers(info, nil, ""), Equals,
 		"\n"+
 			"  if [[ $state == cmd_args ]]; then\n"+
@@ -501,6 +501,25 @@ func (s *ZSHSuite) TestCommandArgs(c *C) {
 			"        ;;\n"),
 		Equals, true)
 	c.Assert(strings.Contains(data, `    '*:: :->cmd_args'`), Equals, true)
+}
+
+func (s *ZSHSuite) TestBoundOptionAliases(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("a:alpha", "Alpha")
+	info.AddCommand("run", "Run")
+	info.BoundOptions("run", "d:dest")
+
+	opts := options.Map{"a:alpha": {Type: options.BOOL, Alias: "d:dest"}}
+
+	c.Assert(isCommandHandlersRequired(info, opts), Equals, true)
+
+	data := Generate(info, opts, "test")
+
+	c.Assert(strings.Contains(data, "\n    '(-a --alpha -d --dest)'"), Equals, false)
+	c.Assert(strings.Contains(data,
+		"          '(-a --alpha -d --dest)'{-a,--alpha,-d,--dest}'[Alpha]' && ret=0\n"),
+		Equals, true)
 }
 
 func (s *ZSHSuite) TestArgsSpecs(c *C) {
