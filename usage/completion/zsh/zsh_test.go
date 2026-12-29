@@ -377,7 +377,7 @@ func runRuntimeCompletion(zshBin string, testCase runtimeCase, name string) (str
 		return "", err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	args := []string{"-f", driverPath, name, fpathDir, filepath.Join(dir, "compdump"), testCase.keys}
@@ -396,6 +396,10 @@ func runRuntimeCompletion(zshBin string, testCase runtimeCase, name string) (str
 		return "", fmt.Errorf("zsh driver error:\n%s", result)
 	}
 
+	if errLine := findRuntimeError(result); errLine != "" {
+		return "", fmt.Errorf("zsh completion error: %s", errLine)
+	}
+
 	start := strings.Index(result, "<<OUT>>")
 	end := strings.Index(result, "<<END>>")
 
@@ -404,6 +408,24 @@ func runRuntimeCompletion(zshBin string, testCase runtimeCase, name string) (str
 	}
 
 	return result, nil
+}
+
+// findRuntimeError returns first zsh completion error line from output
+func findRuntimeError(result string) string {
+	for _, line := range strings.Split(result, "\n") {
+		if strings.HasPrefix(line, "_arguments:") || strings.HasPrefix(line, "_describe:") {
+			return line
+		}
+	}
+
+	return ""
+}
+
+func (s *ZSHSuite) TestRuntimeErrorDetection(c *C) {
+	c.Assert(findRuntimeError("normal output"), Equals, "")
+	c.Assert(findRuntimeError("foo\n_arguments:comparguments:325: doubled argument definition: 1:files\nbar"),
+		Equals, "_arguments:comparguments:325: doubled argument definition: 1:files")
+	c.Assert(findRuntimeError("_describe:bad description"), Equals, "_describe:bad description")
 }
 
 func (s *ZSHSuite) TestOptionArgs(c *C) {

@@ -295,7 +295,12 @@ func genOptionDesc(opt *usage.Option, opts options.Map, prefixSize int, fileGlob
 			argSep = "::"
 		}
 
-		spec += fmt.Sprintf("%s%s:%s", argSep, escapeSpecArg(getOptionArgMessage(opt)), escapeSpecArg(genFilesAction(fileGlob)))
+		spec += fmt.Sprintf(
+			"%s%s:%s",
+			argSep,
+			escapeSpecArg(getOptionArgMessage(opt)),
+			escapeSpecArg(genFilesAction(fileGlob)),
+		)
 	}
 
 	result += quoteZshString(spec)
