@@ -12,7 +12,6 @@ package completion
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -49,9 +48,6 @@ var (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// lookPath is a wrapper around exec.LookPath for testability
-var lookPath = exec.LookPath
-
 // geteuid is a wrapper around os.Geteuid for testability
 var geteuid = os.Geteuid
 
@@ -79,9 +75,9 @@ var completionPaths = map[string][]string{
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Generate generates and writes completion files for all installed shells.
-// Optional fileExt arguments define file extensions accepted as positional
-// arguments and option values.
+// Generate generates and writes completion files to the first existing
+// completion directory for each supported shell. Optional fileExt arguments
+// define file extensions accepted as positional arguments and option values.
 func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string) error {
 	if geteuid() != 0 {
 		return ErrRootRequired
@@ -95,9 +91,7 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 	written := 0
 
 	for _, shell := range []string{BASH, ZSH, FISH} {
-		_, err := lookPath(shell)
-
-		if err != nil {
+		if getCompletionDir(shell) == "" {
 			continue
 		}
 
@@ -112,7 +106,7 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 			code = fish.GenerateWithOptions(info, opts, name, fileExt...)
 		}
 
-		err = writeCompletion(shell, name, code)
+		err := writeCompletion(shell, name, code)
 
 		if err != nil {
 			errs = append(errs, err)

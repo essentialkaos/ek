@@ -35,11 +35,9 @@ var _ = Suite(&CompletionSuite{})
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 func (s *CompletionSuite) TestGenerate(c *C) {
-	oldLookPath := lookPath
 	oldGeteuid := geteuid
 	oldCompletionPaths := completionPaths
 	defer func() {
-		lookPath = oldLookPath
 		geteuid = oldGeteuid
 		completionPaths = oldCompletionPaths
 	}()
@@ -52,9 +50,6 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 	opts := options.Map{"a:alpha": {Type: options.BOOL}}
 
 	geteuid = func() int { return 1 }
-	lookPath = func(shell string) (string, error) {
-		return "", errors.New("not found")
-	}
 
 	c.Assert(Generate(info, opts, "test"), Equals, ErrRootRequired)
 
@@ -73,15 +68,6 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 		BASH: {filepath.Join(dir, "missing"), bashDir},
 		ZSH:  {zshDir},
 		FISH: {fishDir},
-	}
-
-	lookPath = func(shell string) (string, error) {
-		switch shell {
-		case BASH, ZSH, FISH:
-			return "/usr/bin/" + shell, nil
-		}
-
-		return "", errors.New("not found")
 	}
 
 	for _, name := range []string{"", ".", "..", "../escape", "a/b", `a\b`, "a\x00b"} {
@@ -110,12 +96,10 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 	c.Assert(os.Remove(filepath.Join(bashDir, "test")), IsNil)
 	c.Assert(os.Remove(filepath.Join(zshDir, "_test")), IsNil)
 
-	lookPath = func(shell string) (string, error) {
-		if shell == FISH {
-			return "/usr/bin/fish", nil
-		}
-
-		return "", errors.New("not found")
+	completionPaths = map[string][]string{
+		BASH: {filepath.Join(dir, "missing")},
+		ZSH:  {filepath.Join(dir, "missing")},
+		FISH: {fishDir},
 	}
 
 	c.Assert(Generate(info, opts, "test", "txt"), IsNil)
@@ -125,27 +109,14 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 	_, err = os.Stat(filepath.Join(zshDir, "_test"))
 	c.Assert(os.IsNotExist(err), Equals, true)
 
-	lookPath = func(string) (string, error) {
-		return "", errors.New("not found")
+	// Missing completion directories are ignored
+	completionPaths = map[string][]string{
+		FISH: {filepath.Join(dir, "missing")},
 	}
 
 	err = Generate(info, opts, "test")
 
 	c.Assert(errors.Is(err, ErrNothingInstalled), Equals, true)
-
-	// Missing completion directories are reported
-	completionPaths = map[string][]string{
-		FISH: {filepath.Join(dir, "missing")},
-	}
-
-	lookPath = func(shell string) (string, error) {
-		return "/usr/bin/" + shell, nil
-	}
-
-	err = Generate(info, opts, "test")
-
-	c.Assert(err, NotNil)
-	c.Assert(err, ErrorMatches, `(?s).*can't find .* completion directory.*`)
 
 	// Write errors are reported
 	completionPaths = map[string][]string{BASH: {bashDir}, ZSH: {zshDir}, FISH: {fishDir}}
