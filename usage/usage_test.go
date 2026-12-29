@@ -242,14 +242,26 @@ func (s *UsageSuite) TestOptionalArgs(c *C) {
 	c.Assert(printArgs("?arg1", "?arg2"), Equals, fmtc.Render("{s-}[arg1]{!} {s-}[arg2]{!}"))
 	c.Assert(getCommandSize(&Command{Name: "remove", Args: []string{"file", "?mode"}}), Equals, 20)
 	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "?mode"}), Equals, 16)
-	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 21)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 20)
 
 	fmtc.DisableColors = true
 	c.Assert(printArgs("file", "?mode"), Equals, "file [mode]")
 	c.Assert(printArgs("?arg1", "?arg2"), Equals, "[arg1] [arg2]")
 	c.Assert(getCommandSize(&Command{Name: "remove", Args: []string{"file", "?mode"}}), Equals, 20)
 	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "?mode"}), Equals, 16)
-	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 21)
+	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: "file ?mode"}), Equals, 20)
+
+	info := NewInfo("")
+
+	multi := info.AddOption("m:mode", "Mode", "file", "?mode")
+	c.Assert(multi.Arg, Equals, "file")
+	c.Assert(getOptionSize(multi), Equals, 14)
+	c.Assert(printArgs(multi.Arg), Equals, "file")
+
+	word := info.AddOption("c:config", "Config", "?path to file")
+	c.Assert(word.Arg, Equals, "?path to file")
+	c.Assert(getOptionSize(word), Equals, 26)
+	c.Assert(printArgs(word.Arg), Equals, "[path to file]")
 }
 
 func (s *UsageSuite) TestStringEval(c *C) {

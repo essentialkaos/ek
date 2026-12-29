@@ -275,20 +275,27 @@ func (i *Info) AddCommand(name, desc any, args ...any) *Command {
 }
 
 // AddOption registers a new option. Name must be in "short:long" or "long" format.
-// Optional args define the option's argument placeholder; prefix with "?" to mark
-// as optional.
+// Optional args define the option's argument placeholder; only the first argument
+// is used. Prefix the placeholder with "?" to mark it as optional.
 func (i *Info) AddOption(name, desc any, args ...any) *Option {
 	if i == nil || name == "" || desc == "" {
 		return nil
 	}
 
 	long, short := parseOptionName(evalString(name))
+	argList := evalStrings(args)
+
+	var arg string
+
+	if len(argList) != 0 {
+		arg = argList[0]
+	}
 
 	opt := &Option{
 		Long:  long,
 		Short: short,
 		Desc:  evalString(desc),
-		Arg:   strings.Join(evalStrings(args), " "),
+		Arg:   arg,
 		info:  i,
 	}
 
@@ -553,7 +560,7 @@ func (o *Option) Print() {
 	fmtc.Printf("  " + formatOptionName(o, colorTag))
 
 	if o.Arg != "" {
-		fmtc.Print(" " + printArgs(strings.Fields(o.Arg)...))
+		fmtc.Print(" " + printArgs(o.Arg))
 	}
 
 	fmtc.Print(getSeparator(size, maxSize, useBreadcrumbs))
@@ -927,9 +934,7 @@ func getOptionSize(opt *Option) int {
 	}
 
 	if opt.Arg != "" {
-		for _, arg := range strings.Fields(opt.Arg) {
-			size += getArgSize(arg)
-		}
+		size += getArgSize(opt.Arg)
 	}
 
 	return size
