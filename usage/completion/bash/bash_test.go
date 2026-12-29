@@ -54,8 +54,12 @@ _test() {
       opt_word="${COMP_WORDS[i]%%=*}"
       used_opts+=" $opt_word "
 
-      if [[ "${COMP_WORDS[i]}" != *=* && " $arg_opts " == *" $opt_word "* ]] ; then
-        i=$((i+1))
+      if [[ "${COMP_WORDS[i]}" != *=* ]] ; then
+        if [[ " $arg_opts " == *" $opt_word "* ]] ; then
+          i=$((i+1))
+        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD && "${COMP_WORDS[i+1]}" != -* ]] ; then
+          i=$((i+1))
+        fi
       fi
       continue
     fi
@@ -223,8 +227,12 @@ _test() {
       opt_word="${COMP_WORDS[i]%%=*}"
       used_opts+=" $opt_word "
 
-      if [[ "${COMP_WORDS[i]}" != *=* && " $arg_opts " == *" $opt_word "* ]] ; then
-        i=$((i+1))
+      if [[ "${COMP_WORDS[i]}" != *=* ]] ; then
+        if [[ " $arg_opts " == *" $opt_word "* ]] ; then
+          i=$((i+1))
+        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD && "${COMP_WORDS[i+1]}" != -* ]] ; then
+          i=$((i+1))
+        fi
       fi
       continue
     fi
@@ -530,11 +538,29 @@ func (s *BashSuite) TestRuntimeOptionalOptionArgs(c *C) {
 	c.Assert(getCompletion(c, info, []string{"test", "--mode", ""}, "txt"), DeepEquals,
 		[]string{"clean"})
 	c.Assert(getCompletion(c, info, []string{"test", "--mode", "clean", "-"}), DeepEquals,
+		[]string{"--global", "-g"})
+	c.Assert(getCompletion(c, info, []string{"test", "--mode", "fast", "clean", "-"}), DeepEquals,
 		[]string{"--mode", "-m"})
 	c.Assert(getCompletion(c, info, []string{"test", "--mode=a"}, "txt"), DeepEquals,
 		[]string{"--mode=a.txt"})
 	c.Assert(getCompletion(c, info, []string{"test", "-m=a"}, "txt"), DeepEquals,
 		[]string{"-m=a.txt"})
+
+	mixedInfo := usage.NewInfo("")
+
+	mixedInfo.AddCommand("clean", "Clean command")
+	mixedInfo.AddOption("m:mode", "Mode")
+	mixedInfo.AddOption("g:global", "Global option")
+	mixedInfo.BoundOptions("clean", "m:mode")
+
+	mixedOpts := options.Map{"m:mode": {Type: options.MIXED}}
+
+	c.Assert(getCompletionWithOptions(c, mixedInfo, mixedOpts,
+		[]string{"test", "--mode", "clean", "-"}, "txt"), DeepEquals,
+		[]string{"--global", "-g"})
+	c.Assert(getCompletionWithOptions(c, mixedInfo, mixedOpts,
+		[]string{"test", "--mode", "fast", "clean", "-"}, "txt"), DeepEquals,
+		[]string{"--mode", "-m"})
 }
 
 func (s *BashSuite) TestOptionsMap(c *C) {

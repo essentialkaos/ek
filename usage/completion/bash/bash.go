@@ -52,8 +52,12 @@ _{{COMPNAME_SAFE}}() {
       opt_word="${COMP_WORDS[i]%%=*}"
       used_opts+=" $opt_word "
 
-      if [[ "${COMP_WORDS[i]}" != *=* && " $arg_opts " == *" $opt_word "* ]] ; then
-        i=$((i+1))
+      if [[ "${COMP_WORDS[i]}" != *=* ]] ; then
+        if [[ " $arg_opts " == *" $opt_word "* ]] ; then
+          i=$((i+1))
+        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD && "${COMP_WORDS[i+1]}" != -* ]] ; then
+          i=$((i+1))
+        fi
       fi
       continue
     fi
