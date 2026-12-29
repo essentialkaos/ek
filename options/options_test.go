@@ -120,10 +120,11 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 	c.Assert(opts.Add("ok:option", &V{Alias: "bad_name"}), ErrorMatches, `option "--bad_name" has invalid name in option "-ok/--option"`)
 	c.Assert(opts.Add("ok:option", &V{Alias: "x:valid a_b:other"}), ErrorMatches, `option "-a_b" has invalid name in option "-ok/--option"`)
 	c.Assert(opts.Add("ok:option", &V{Alias: []string{""}}), ErrorMatches, `option "--" has invalid name in option "-ok/--option"`)
-	c.Assert(opts.Has("ok:option"), Equals, false)
+	c.Assert(opts.full["option"], IsNil)
+	c.Assert(opts.short["ok"], Equals, "")
 
 	c.Assert(opts.AddMap(Map{"bad_name": {}}), HasLen, 1)
-	c.Assert(opts.Has("bad_name"), Equals, false)
+	c.Assert(opts.full["bad_name"], IsNil)
 
 	m := Map{}
 
@@ -150,6 +151,17 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 	c.Assert(errs, HasLen, 0)
 	c.Assert(args, HasLen, 0)
 	c.Assert(parseOpts.Has("no-color"), Equals, true)
+
+	aliasParseOpts := NewOptions()
+
+	c.Assert(aliasParseOpts.Add("a:alpha", &V{Type: BOOL, Alias: "b:beta"}), IsNil)
+
+	aliasArgs, aliasErrs := aliasParseOpts.Parse([]string{"--beta", "-a"})
+
+	c.Assert(aliasErrs, HasLen, 0)
+	c.Assert(aliasArgs, HasLen, 0)
+	c.Assert(aliasParseOpts.Has("alpha"), Equals, true)
+	c.Assert(aliasParseOpts.Has("beta"), Equals, true)
 }
 
 func (s *OptUtilSuite) TestMap(c *C) {
@@ -167,6 +179,8 @@ func (s *OptUtilSuite) TestMap(c *C) {
 
 	c.Assert(func() { m.Set("test", &V{}) }, NotPanics)
 	c.Assert(func() { m.SetIf(true, "test", &V{}) }, NotPanics)
+	c.Assert(func() { m.Set("nc:no-color", &V{Type: BOOL}) }, NotPanics)
+	c.Assert(m["nc:no-color"], NotNil)
 	c.Assert(m.Delete("test"), Equals, true)
 }
 
