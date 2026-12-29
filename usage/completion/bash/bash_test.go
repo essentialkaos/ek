@@ -8,6 +8,7 @@ package bash
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/essentialkaos/ek/v14/options"
 	"github.com/essentialkaos/ek/v14/usage"
@@ -548,6 +550,52 @@ func (s *BashSuite) TestUnsafeValues(c *C) {
 	c.Assert(strings.Contains(completion, "file_glob='txt'"), Equals, true)
 }
 
+func (s *BashSuite) TestSyntax(c *C) {
+	if runtime.GOOS == "windows" {
+		c.Skip("Bash syntax tests are not supported on Windows")
+	}
+
+	bashBin, err := exec.LookPath("bash")
+	if err != nil {
+		c.Skip("Bash is not available: " + err.Error())
+	}
+
+	var scripts []string
+
+	scripts = append(scripts, Generate(genTestUsageInfo(true), "test", "[sr]pm"))
+	scripts = append(scripts, Generate(usage.NewInfo(""), "test"))
+
+	escInfo := usage.NewInfo("")
+
+	escInfo.AddCommand("run'me", "Run\ncommand")
+	escInfo.AddOption("o:out$(x)", "User's output\nnext", "path")
+	escInfo.BoundOptions("run'me", "o:out$(x)")
+
+	scripts = append(scripts, Generate(escInfo, "my-app$(id)", "txt", "go"))
+
+	optInfo := usage.NewInfo("")
+
+	optInfo.AddCommand("clean", "Clean command")
+	optInfo.AddOption("a:alpha", "Alpha")
+	optInfo.BoundOptions("clean", "a:alpha")
+
+	scripts = append(scripts, GenerateWithOptions(optInfo, options.Map{
+		"a:alpha": {Type: options.BOOL, Alias: "x:extra", Conflicts: "a:alpha"},
+	}, "test", "txt"))
+
+	dir := c.MkDir()
+	scriptPath := filepath.Join(dir, "completion.sh")
+
+	for _, script := range scripts {
+		c.Assert(strings.Contains(script, "\n\n\n"), Equals, false)
+		c.Assert(os.WriteFile(scriptPath, []byte(script), 0644), IsNil)
+
+		cmd := exec.Command(bashBin, "--noprofile", "--norc", "-n", scriptPath)
+		out, err := cmd.CombinedOutput()
+		c.Assert(err, IsNil, Commentf("Bash output:\n%s\nScript:\n%s", out, script))
+	}
+}
+
 func (s *BashSuite) TestRuntimeUnsafeValues(c *C) {
 	info := usage.NewInfo("")
 
@@ -873,7 +921,10 @@ func getCompletionWithFixtures(c *C, info *usage.Info, opts options.Map, files, 
 	}
 	args = append(args, words...)
 
-	cmd := exec.Command(bashBin, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, bashBin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "BASH_ENV=")
 
