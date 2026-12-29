@@ -42,6 +42,9 @@ var (
 
 	// ErrInvalidName is returned when completion file name is invalid
 	ErrInvalidName = errors.New("completion name is invalid")
+
+	// ErrNothingInstalled is returned when no completion files were installed
+	ErrNothingInstalled = errors.New("no completion files were installed")
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -89,6 +92,7 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 	}
 
 	var errs errors.Errors
+	written := 0
 
 	for _, shell := range []string{BASH, ZSH, FISH} {
 		_, err := lookPath(shell)
@@ -112,7 +116,14 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 
 		if err != nil {
 			errs = append(errs, err)
+			continue
 		}
+
+		written++
+	}
+
+	if written == 0 && len(errs) == 0 {
+		return ErrNothingInstalled
 	}
 
 	return errs.Join()
@@ -140,7 +151,7 @@ func writeCompletion(shell, name, code string) error {
 	dir := getCompletionDir(shell)
 
 	if dir == "" {
-		return nil
+		return fmt.Errorf("can't find %s completion directory", shell)
 	}
 
 	fileName := name

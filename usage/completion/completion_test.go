@@ -129,9 +129,11 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 		return "", errors.New("not found")
 	}
 
-	c.Assert(Generate(info, opts, "test"), IsNil)
+	err = Generate(info, opts, "test")
 
-	// Missing completion directories are ignored
+	c.Assert(errors.Is(err, ErrNothingInstalled), Equals, true)
+
+	// Missing completion directories are reported
 	completionPaths = map[string][]string{
 		FISH: {filepath.Join(dir, "missing")},
 	}
@@ -140,10 +142,13 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 		return "/usr/bin/" + shell, nil
 	}
 
-	c.Assert(Generate(info, opts, "test"), IsNil)
+	err = Generate(info, opts, "test")
+
+	c.Assert(err, NotNil)
+	c.Assert(err, ErrorMatches, `(?s).*can't find .* completion directory.*`)
 
 	// Write errors are reported
-	completionPaths = map[string][]string{FISH: {fishDir}}
+	completionPaths = map[string][]string{BASH: {bashDir}, ZSH: {zshDir}, FISH: {fishDir}}
 	c.Assert(os.Mkdir(filepath.Join(fishDir, "error.fish"), 0755), IsNil)
 
 	err = Generate(info, opts, "error")
