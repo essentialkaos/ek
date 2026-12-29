@@ -57,7 +57,8 @@ _test() {
       if [[ "${COMP_WORDS[i]}" != *=* ]] ; then
         if [[ " $arg_opts " == *" $opt_word "* ]] ; then
           i=$((i+1))
-        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD && "${COMP_WORDS[i+1]}" != -* ]] ; then
+        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD \
+          && "${COMP_WORDS[i+1]}" != -* ]] ; then
           i=$((i+1))
         fi
       fi
@@ -274,7 +275,8 @@ _test() {
       if [[ "${COMP_WORDS[i]}" != *=* ]] ; then
         if [[ " $arg_opts " == *" $opt_word "* ]] ; then
           i=$((i+1))
-        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD && "${COMP_WORDS[i+1]}" != -* ]] ; then
+        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD \
+          && "${COMP_WORDS[i+1]}" != -* ]] ; then
           i=$((i+1))
         fi
       fi
@@ -484,8 +486,9 @@ func (s *BashSuite) TestGenerator(c *C) {
 func (s *BashSuite) TestAuxi(c *C) {
 	info := usage.NewInfo("")
 
-	c.Assert(isCommandHandlersRequired(info), Equals, false)
 	c.Assert(genCommandsHandlers(info, nil), Equals, "")
+	c.Assert(strings.Contains(Generate(info, "test"), "  done\n\n  if [[ -z \"$end_opts\" ]] ; then"), Equals, true)
+	c.Assert(strings.Contains(Generate(info, "test"), "\n\n\n"), Equals, false)
 	c.Assert(hasOptionsWithArgs(info, nil), Equals, false)
 	c.Assert(genOptionsWithArgsList(info, nil), Equals, "")
 	c.Assert(buildFileExt(nil), Equals, "")
@@ -510,13 +513,11 @@ func (s *BashSuite) TestCommandHandlers(c *C) {
 	info.AddCommand("run", "Run command")
 	info.BoundOptions("clean", "unknown")
 
-	c.Assert(isCommandHandlersRequired(info), Equals, false)
 	c.Assert(genCommandsHandlers(info, nil), Equals, "")
 
 	info.AddOption("d:dir", "Directory", "path")
 	info.BoundOptions("run", "d:dir", "d:dir", "unknown")
 
-	c.Assert(isCommandHandlersRequired(info), Equals, true)
 	c.Assert(genCommandsHandlers(info, nil), Equals,
 		"  case $cmd in\n    'run')\n      opts='--dir -d'\n      ;;\n\n  esac")
 }

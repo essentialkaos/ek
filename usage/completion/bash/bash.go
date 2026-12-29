@@ -55,7 +55,8 @@ _{{COMPNAME_SAFE}}() {
       if [[ "${COMP_WORDS[i]}" != *=* ]] ; then
         if [[ " $arg_opts " == *" $opt_word "* ]] ; then
           i=$((i+1))
-        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD && "${COMP_WORDS[i+1]}" != -* ]] ; then
+        elif [[ " $opt_arg_opts " == *" $opt_word "* && $((i + 1)) -lt $COMP_CWORD \
+          && "${COMP_WORDS[i+1]}" != -* ]] ; then
           i=$((i+1))
         fi
       fi
@@ -66,10 +67,7 @@ _{{COMPNAME_SAFE}}() {
       cmd="${COMP_WORDS[i]}"
     fi
   done
-
-{{COMMANDS_HANDLERS}}
-{{CONFLICTS_HANDLER}}
-  if [[ -z "$end_opts" ]] ; then
+{{HANDLERS_BLOCK}}  if [[ -z "$end_opts" ]] ; then
     if [[ $cur == -* && $cur == *=* ]] ; then
       opt="${cur%%=*}"
       if [[ " $arg_opts $opt_arg_opts " == *" $opt "* ]] ; then
@@ -236,12 +234,15 @@ complete -F _{{COMPNAME_SAFE}} {{COMPNAME_QUOTED}} {{COMP_OPTS}}
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// Generate generates Bash completion code
+// Generate generates Bash completion code. Optional fileExt arguments define
+// file extensions accepted as positional arguments and option values.
 func Generate(info *usage.Info, name string, fileExt ...string) string {
 	return GenerateWithOptions(info, nil, name, fileExt...)
 }
 
-// GenerateWithOptions generates Bash completion code using options map metadata
+// GenerateWithOptions generates Bash completion code using options map metadata.
+// Optional fileExt arguments define file extensions accepted as positional
+// arguments and option values.
 func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileExt ...string) string {
 	var showFiles, compOpts string
 	fileGlob := "''"
@@ -253,7 +254,9 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 	if len(info.Args) != 0 || hasCommandsWithArgs(info) || hasOptionsWithArgs(info, opts) {
 		compOpts = "-o filenames"
 
-		if ext := buildFileExt(fileExt); ext != "" {
+		ext := buildFileExt(fileExt)
+
+		if ext != "" {
 			fileGlob = quoteShellString(ext)
 		}
 	}
@@ -269,13 +272,29 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 		"{{GLOBAL_OPTIONS}}", quoteShellString(genGlobalOptionsList(info, opts)),
 		"{{OPTION_ARGS}}", quoteShellString(genOptionsWithArgsList(info, opts)),
 		"{{OPT_ARG_OPTIONS}}", quoteShellString(genOptionalOptionsWithArgsList(info, opts)),
-		"{{COMMANDS_HANDLERS}}", genCommandsHandlers(info, opts),
-		"{{CONFLICTS_HANDLER}}", genConflictsHandler(defs, conflicts, safeName),
+		"{{HANDLERS_BLOCK}}", genHandlersBlock(info, opts, defs, conflicts, safeName),
 		"{{CONFLICTS_FUNC}}", genConflictsFunc(conflicts, safeName),
 		"{{SHOW_FILES}}", showFiles,
 		"{{FILE_GLOB}}", fileGlob,
 		"{{COMP_OPTS}}", compOpts,
 	).Replace(_BASH_TEMPLATE)
+}
+
+// genHandlersBlock generates command and conflict handlers block
+func genHandlersBlock(info *usage.Info, opts options.Map, defs, conflicts map[string][]optionRef, safeName string) string {
+	handlers := genCommandsHandlers(info, opts)
+	conflictsHandler := genConflictsHandler(defs, conflicts, safeName)
+
+	switch {
+	case handlers == "" && conflictsHandler == "":
+		return "\n"
+	case handlers == "":
+		return "\n" + conflictsHandler + "\n"
+	case conflictsHandler == "":
+		return "\n" + handlers + "\n\n"
+	default:
+		return "\n" + handlers + "\n" + conflictsHandler + "\n"
+	}
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -318,7 +337,7 @@ func genGlobalOptionsList(info *usage.Info, opts options.Map) string {
 	return strings.Join(result, " ")
 }
 
-// genCommandsHandlers generates command handler
+// genCommandsHandlers generates command handlers
 func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 	var buf bytes.Buffer
 	var hasHandlers bool
@@ -367,7 +386,7 @@ func genCommandHandler(cmd *usage.Command, options []string, hasFiles bool) stri
 	return buf.String()
 }
 
-// getCommandsList returns slice with available commands
+// genCommandsList returns space-separated list of available commands
 func genCommandsList(info *usage.Info) string {
 	var result []string
 
@@ -382,17 +401,6 @@ func genCommandsList(info *usage.Info) string {
 func hasCommandsWithArgs(info *usage.Info) bool {
 	for _, cmd := range info.Commands {
 		if len(cmd.Args) != 0 {
-			return true
-		}
-	}
-
-	return false
-}
-
-// isCommandHandlersRequired returns true if commands have bound options
-func isCommandHandlersRequired(info *usage.Info) bool {
-	for _, cmd := range info.Commands {
-		if len(getBoundOptionTokens(cmd, info, nil)) != 0 {
 			return true
 		}
 	}
@@ -771,25 +779,28 @@ func genConflictsFunc(conflicts map[string][]optionRef, safeName string) string 
 		return ""
 	}
 
-	result := fmt.Sprintf("\n_%s_filter_conflicts() {\n", safeName)
-	result += "  local opts=\"$1\"\n"
-	result += "  local used=\"$2\"\n"
-	result += "  local source=\"$3\"\n"
-	result += "  local remove=\"$4\"\n"
-	result += "  local token result=\"\"\n\n"
-	result += "  for token in $source ; do\n"
-	result += "    if [[ \" $used \" == *\" $token \"* ]] ; then\n"
-	result += "      for token in $opts ; do\n"
-	result += "        [[ \" $remove \" == *\" $token \"* ]] || result+=\" $token\"\n"
-	result += "      done\n\n"
-	result += "      printf '%s' \"${result# }\"\n"
-	result += "      return 0\n"
-	result += "    fi\n"
-	result += "  done\n\n"
-	result += "  printf '%s' \"$opts\"\n"
-	result += "}\n"
+	return fmt.Sprintf(`
+_%s_filter_conflicts() {
+  local opts="$1"
+  local used="$2"
+  local source="$3"
+  local remove="$4"
+  local token result=""
 
-	return result
+  for token in $source ; do
+    if [[ " $used " == *" $token "* ]] ; then
+      for token in $opts ; do
+        [[ " $remove " == *" $token "* ]] || result+=" $token"
+      done
+
+      printf '%%s' "${result# }"
+      return 0
+    fi
+  done
+
+  printf '%%s' "$opts"
+}
+`, safeName)
 }
 
 // quoteShellString returns a single-quoted shell literal
