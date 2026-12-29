@@ -623,6 +623,20 @@ func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
 		[]string{"--global", "-g"})
 }
 
+func (s *BashSuite) TestRuntimeCommandArgs(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddCommand("read", "Read file", "file")
+
+	completion := Generate(info, "test", "txt")
+
+	c.Assert(strings.Contains(completion, "      show_files=\"true\"\n"), Equals, true)
+	c.Assert(strings.Contains(completion, "-o filenames"), Equals, true)
+	c.Assert(strings.Contains(completion, "file_glob='txt'"), Equals, true)
+	c.Assert(getCompletion(c, info, []string{"test", "read", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub"})
+}
+
 func (s *BashSuite) TestRuntimeEndOfOptions(c *C) {
 	info := genTestUsageInfo(false)
 

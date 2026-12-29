@@ -250,7 +250,7 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 		showFiles = "true"
 	}
 
-	if len(info.Args) != 0 || hasOptionsWithArgs(info, opts) {
+	if len(info.Args) != 0 || hasCommandsWithArgs(info) || hasOptionsWithArgs(info, opts) {
 		compOpts = "-o filenames"
 
 		if ext := buildFileExt(fileExt); ext != "" {
@@ -325,8 +325,9 @@ func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 
 	for _, cmd := range info.Commands {
 		options := getBoundOptionTokens(cmd, info, opts)
+		hasFiles := len(cmd.Args) != 0
 
-		if len(options) == 0 {
+		if len(options) == 0 && !hasFiles {
 			continue
 		}
 
@@ -335,7 +336,7 @@ func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 			hasHandlers = true
 		}
 
-		buf.WriteString(genCommandHandler(cmd, options))
+		buf.WriteString(genCommandHandler(cmd, options, hasFiles))
 	}
 
 	if !hasHandlers {
@@ -348,11 +349,19 @@ func genCommandsHandlers(info *usage.Info, opts options.Map) string {
 }
 
 // genCommandHandler generates handler for given command
-func genCommandHandler(cmd *usage.Command, options []string) string {
+func genCommandHandler(cmd *usage.Command, options []string, hasFiles bool) string {
 	var buf bytes.Buffer
 
 	fmt.Fprintf(&buf, "    %s)\n", quoteShellString(cmd.Name))
-	fmt.Fprintf(&buf, "      opts=%s\n", quoteShellString(strings.Join(options, " ")))
+
+	if len(options) != 0 {
+		fmt.Fprintf(&buf, "      opts=%s\n", quoteShellString(strings.Join(options, " ")))
+	}
+
+	if hasFiles {
+		buf.WriteString("      show_files=\"true\"\n")
+	}
+
 	buf.WriteString("      ;;\n\n")
 
 	return buf.String()
@@ -367,6 +376,17 @@ func genCommandsList(info *usage.Info) string {
 	}
 
 	return strings.Join(result, " ")
+}
+
+// hasCommandsWithArgs returns true if any command accepts positional arguments
+func hasCommandsWithArgs(info *usage.Info) bool {
+	for _, cmd := range info.Commands {
+		if len(cmd.Args) != 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // isCommandHandlersRequired returns true if commands have bound options
