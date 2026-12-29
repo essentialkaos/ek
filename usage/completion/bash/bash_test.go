@@ -154,6 +154,7 @@ _test_filedir() {
   local value="$1"
   local file_glob="$2"
   local file ext reply found nocasematch_set
+  local -a exts
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -163,7 +164,9 @@ _test_filedir() {
 
     shopt -s nocasematch
 
-    for ext in $file_glob ; do
+    IFS=' ' read -r -a exts <<< "$file_glob"
+
+    for ext in "${exts[@]}" ; do
       while IFS= read -r file ; do
         [[ $file == *.${ext} ]] || continue
 
@@ -327,6 +330,7 @@ _test_filedir() {
   local value="$1"
   local file_glob="$2"
   local file ext reply found nocasematch_set
+  local -a exts
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -336,7 +340,9 @@ _test_filedir() {
 
     shopt -s nocasematch
 
-    for ext in $file_glob ; do
+    IFS=' ' read -r -a exts <<< "$file_glob"
+
+    for ext in "${exts[@]}" ; do
       while IFS= read -r file ; do
         [[ $file == *.${ext} ]] || continue
 
@@ -504,6 +510,9 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 		[]string{"a.txt", "c.TXT", "sub"})
 	c.Assert(getCompletion(c, info, []string{"test", "--option-bbb", ""}, "txt", "go"), DeepEquals,
 		[]string{"a.txt", "b.go", "c.TXT", "sub"})
+	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil, []string{"rpm", "x.spm", "y.rpm"},
+		[]string{"test", "clean", ""}, "[sr]pm"), DeepEquals,
+		[]string{"sub", "x.spm", "y.rpm"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
@@ -692,6 +701,12 @@ func getCompletion(c *C, info *usage.Info, words []string, fileExt ...string) []
 // getCompletionWithOptions sources generated completion in Bash and returns
 // COMPREPLY for the given command words
 func getCompletionWithOptions(c *C, info *usage.Info, opts options.Map, words []string, fileExt ...string) []string {
+	return getCompletionWithFiles(c, info, opts, nil, words, fileExt...)
+}
+
+// getCompletionWithFiles sources generated completion in Bash with extra
+// fixture files and returns COMPREPLY for the given command words
+func getCompletionWithFiles(c *C, info *usage.Info, opts options.Map, files []string, words []string, fileExt ...string) []string {
 	if runtime.GOOS == "windows" {
 		c.Skip("Bash runtime tests are not supported on Windows")
 	}
@@ -710,6 +725,10 @@ func getCompletionWithOptions(c *C, info *usage.Info, opts options.Map, words []
 	c.Assert(os.WriteFile(filepath.Join(dir, "b.go"), nil, 0644), IsNil)
 	c.Assert(os.WriteFile(filepath.Join(dir, "c.TXT"), nil, 0644), IsNil)
 	c.Assert(os.Mkdir(filepath.Join(dir, "sub"), 0755), IsNil)
+
+	for _, file := range files {
+		c.Assert(os.WriteFile(filepath.Join(dir, file), nil, 0644), IsNil)
+	}
 
 	args := []string{
 		"--noprofile", "--norc", "-c",

@@ -147,6 +147,7 @@ _{{COMPNAME_SAFE}}_filedir() {
   local value="$1"
   local file_glob="$2"
   local file ext reply found nocasematch_set
+  local -a exts
 
   if [[ -n "$file_glob" ]] ; then
     nocasematch_set=""
@@ -156,7 +157,9 @@ _{{COMPNAME_SAFE}}_filedir() {
 
     shopt -s nocasematch
 
-    for ext in $file_glob ; do
+    IFS=' ' read -r -a exts <<< "$file_glob"
+
+    for ext in "${exts[@]}" ; do
       while IFS= read -r file ; do
         [[ $file == *.${ext} ]] || continue
 
