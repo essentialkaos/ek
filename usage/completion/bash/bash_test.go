@@ -644,9 +644,6 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil, []string{"rpm", "x.spm", "y.rpm"},
 		[]string{"test", "clean", ""}, "[sr]pm"), DeepEquals,
 		[]string{"sub", "x.spm", "y.rpm"})
-	c.Assert(getCompletionWithFiles(c, info, nil, []string{"A.txt"},
-		[]string{"test", "--option-bbb", ""}, "txt"), DeepEquals,
-		[]string{"A.txt", "a.txt", "c.TXT", "sub"})
 	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil,
 		[]string{"foo bar.txt", "a'b.txt"}, []string{"test", "clean", "foo\\ b"}, "txt"), DeepEquals,
 		[]string{"foo bar.txt"})
@@ -659,6 +656,18 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 	c.Assert(getCompletionWithFixtures(c, genTestUsageInfo(true), nil, nil, []string{"sub.txt"},
 		[]string{"test", "clean", ""}, "txt"), DeepEquals,
 		[]string{"a.txt", "c.TXT", "sub", "sub.txt"})
+}
+
+func (s *BashSuite) TestRuntimeFileArgsCaseSensitive(c *C) {
+	if isCaseInsensitiveFS(c.MkDir()) {
+		c.Skip("Case-insensitive file system is not supported")
+	}
+
+	info := genTestUsageInfo(false)
+
+	c.Assert(getCompletionWithFiles(c, info, nil, []string{"A.txt"},
+		[]string{"test", "--option-bbb", ""}, "txt"), DeepEquals,
+		[]string{"A.txt", "a.txt", "c.TXT", "sub"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
@@ -939,6 +948,19 @@ func getCompletionWithFixtures(c *C, info *usage.Info, opts options.Map, files, 
 	sort.Strings(result)
 
 	return result
+}
+
+// isCaseInsensitiveFS returns true when the given directory resides on a
+// case-insensitive file system
+func isCaseInsensitiveFS(dir string) bool {
+	err := os.WriteFile(filepath.Join(dir, "probe"), nil, 0644)
+	if err != nil {
+		return false
+	}
+
+	_, err = os.Stat(filepath.Join(dir, "PROBE"))
+
+	return err == nil
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
