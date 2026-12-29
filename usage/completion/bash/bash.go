@@ -202,6 +202,7 @@ _{{COMPNAME_SAFE}}_filedir() {
     for ext in "${exts[@]}" ; do
       while IFS= read -r file ; do
         [[ $file == *.${ext} ]] || continue
+        [[ -d "$file" ]] && continue
 
         found=""
         for reply in "${COMPREPLY[@]}" ; do

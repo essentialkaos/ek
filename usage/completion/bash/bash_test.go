@@ -209,6 +209,7 @@ _test_filedir() {
     for ext in "${exts[@]}" ; do
       while IFS= read -r file ; do
         [[ $file == *.${ext} ]] || continue
+        [[ -d "$file" ]] && continue
 
         found=""
         for reply in "${COMPREPLY[@]}" ; do
@@ -425,6 +426,7 @@ _test_filedir() {
     for ext in "${exts[@]}" ; do
       while IFS= read -r file ; do
         [[ $file == *.${ext} ]] || continue
+        [[ -d "$file" ]] && continue
 
         found=""
         for reply in "${COMPREPLY[@]}" ; do
@@ -605,6 +607,9 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil,
 		[]string{"foo bar.txt", "a'b.txt"}, []string{"test", "clean", `a\'b`}, "txt"), DeepEquals,
 		[]string{"a'b.txt"})
+	c.Assert(getCompletionWithFixtures(c, genTestUsageInfo(true), nil, nil, []string{"sub.txt"},
+		[]string{"test", "clean", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub", "sub.txt"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {
@@ -799,6 +804,12 @@ func getCompletionWithOptions(c *C, info *usage.Info, opts options.Map, words []
 // getCompletionWithFiles sources generated completion in Bash with extra
 // fixture files and returns COMPREPLY for the given command words
 func getCompletionWithFiles(c *C, info *usage.Info, opts options.Map, files []string, words []string, fileExt ...string) []string {
+	return getCompletionWithFixtures(c, info, opts, files, nil, words, fileExt...)
+}
+
+// getCompletionWithFixtures sources generated completion in Bash with extra
+// fixture files and directories and returns COMPREPLY for the given command words
+func getCompletionWithFixtures(c *C, info *usage.Info, opts options.Map, files, dirs []string, words []string, fileExt ...string) []string {
 	if runtime.GOOS == "windows" {
 		c.Skip("Bash runtime tests are not supported on Windows")
 	}
@@ -820,6 +831,10 @@ func getCompletionWithFiles(c *C, info *usage.Info, opts options.Map, files []st
 
 	for _, file := range files {
 		c.Assert(os.WriteFile(filepath.Join(dir, file), nil, 0644), IsNil)
+	}
+
+	for _, subdir := range dirs {
+		c.Assert(os.Mkdir(filepath.Join(dir, subdir), 0755), IsNil)
 	}
 
 	args := []string{
