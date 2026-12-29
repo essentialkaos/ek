@@ -235,15 +235,6 @@ func isBoolOption(opt *usage.Option, optV *options.V) bool {
 	return opt.Arg == ""
 }
 
-// isOptionalOptionArg returns true if option argument is optional
-func isOptionalOptionArg(opt *usage.Option, optV *options.V) bool {
-	if optV != nil && optV.Type == options.MIXED {
-		return true
-	}
-
-	return strings.HasPrefix(opt.Arg, "?")
-}
-
 // isRequiredOptionArg returns true if option requires argument
 func isRequiredOptionArg(opt *usage.Option, optV *options.V) bool {
 	if isBoolOption(opt, optV) {
@@ -1032,7 +1023,6 @@ func genOptionCompletion(opt *usage.Option, opts options.Map, conflicts map[stri
 	optV := getOptionMapValue(opt, opts)
 	isBool := isBoolOption(opt, optV)
 	hasArg := !isBool
-	isOptionalArg := isOptionalOptionArg(opt, optV)
 	condition := genOptionCondition(opt, optV, conflicts, cmd, hasArg)
 
 	for _, ref := range getOptionNames(opt, optV) {
@@ -1060,7 +1050,9 @@ func genOptionCompletion(opt *usage.Option, opts options.Map, conflicts map[stri
 			}
 		}
 
-		if hasArg && !isOptionalArg {
+		// Optional arguments may consume a following non-option word,
+		// so fish needs -r to complete space-separated values
+		if hasArg {
 			fmt.Fprintf(&buf, "-r ")
 		}
 

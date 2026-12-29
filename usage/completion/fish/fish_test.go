@@ -350,6 +350,10 @@ func (s *FishSuite) TestRuntimeOptionalAndTypes(c *C) {
 	c.Assert(slices.Contains(res, "a.txt"), Equals, true)
 	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dir=a", "txt")
 	c.Assert(slices.Contains(res, "--dir=a.txt"), Equals, true)
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dir ", "txt")
+	c.Assert(res, DeepEquals, []string{"a.txt", "c.TXT", "sub/"})
+	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dir --", "txt")
+	c.Assert(slices.Contains(res, "--string"), Equals, true)
 	res = getFishCompletionWithOptions(c, info, opts, "mycmd --mixed=a", "txt")
 	c.Assert(slices.Contains(res, "--mixed=a.txt"), Equals, true)
 	res = getFishCompletionWithOptions(c, info, opts, "mycmd --dest a -", "txt")
@@ -741,8 +745,8 @@ func (s *FishSuite) TestOptionsMap(c *C) {
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l mode -s m -d 'Mode'"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command; and not __fish_test_option_used --extra -x' -c test -l extra -s x -d 'Extra with arg'"), Equals, true)
 	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --string -s --dest; end' -c test -l string -s s -r -f -a '(__fish_test_files)' -d 'String'`), Equals, true)
-	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --mixed -M; end' -c test -l mixed -s M -f -a '(__fish_test_files)' -d 'Mixed'`), Equals, true)
-	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --dir -d; end' -c test -l dir -s d -f -a '(__fish_test_files mode)' -d 'Directory'`), Equals, true)
+	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --mixed -M; end' -c test -l mixed -s M -r -f -a '(__fish_test_files)' -d 'Mixed'`), Equals, true)
+	c.Assert(strings.Contains(data, `complete -n '__fish_test_no_command; and begin; not string match -q -- \'-*\' (commandline -ct); or not __fish_test_option_used --dir -d; end' -c test -l dir -s d -r -f -a '(__fish_test_files mode)' -d 'Directory'`), Equals, true)
 	c.Assert(strings.Contains(data, `set -l patterns '.*\\.txt$'`), Equals, true)
 }
 
@@ -923,7 +927,7 @@ func (s *FishSuite) TestOptionArgTokens(c *C) {
 	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta -s b -r -f -a '(__fish_test_files file)' -d 'Beta'"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l beta2 -s b -r -f -a '(__fish_test_files file)' -d 'Beta2'"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l option-long -r -f -a '(__fish_test_files file)' -d 'Long option'"), Equals, true)
-	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l output -s o -f -a '(__fish_test_files mode)' -d 'Output'"), Equals, true)
+	c.Assert(strings.Contains(data, "complete -n '__fish_test_no_command' -c test -l output -s o -r -f -a '(__fish_test_files mode)' -d 'Output'"), Equals, true)
 	c.Assert(strings.Contains(data, "complete -f -n '__fish_test_no_command' -c test -l no-color -s n -d 'No color'"), Equals, true)
 	c.Assert(quoteFishString("a'b\\c"), Equals, `'a\'b\\c'`)
 }
