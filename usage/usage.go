@@ -803,11 +803,19 @@ func printArgs(args ...string) string {
 // getArgSize returns the rendered width of the argument placeholder, including
 // the space separating it from the previous token
 func getArgSize(arg string) int {
-	if strings.HasPrefix(arg, "?") {
-		return strutil.Len(arg) + 2
+	optional := strings.HasPrefix(arg, "?")
+
+	if optional {
+		arg = arg[1:]
 	}
 
-	return strutil.Len(arg) + 1
+	size := strutil.LenVisual(fmtc.Clean(arg)) + 1
+
+	if optional {
+		size += 2
+	}
+
+	return size
 }
 
 // getRawVersion prints raw (just numbers) version info

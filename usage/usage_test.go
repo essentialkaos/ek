@@ -266,6 +266,12 @@ func (s *UsageSuite) TestOptionalArgs(c *C) {
 	blank := info.AddOption("b:blank", "Blank", " ")
 	c.Assert(blank.Arg, Equals, "")
 	c.Assert(getOptionSize(&Option{Long: "mode", Short: "m", Arg: " "}), Equals, 9)
+
+	c.Assert(getArgSize("file"), Equals, 5)
+	c.Assert(getArgSize("?mode"), Equals, 7)
+	c.Assert(getArgSize("?文件"), Equals, 7)
+	c.Assert(getArgSize("文件"), Equals, 5)
+	c.Assert(getArgSize("?{*b}arg{!}"), Equals, 6)
 }
 
 func (s *UsageSuite) TestStringEval(c *C) {
