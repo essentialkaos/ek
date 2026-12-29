@@ -587,6 +587,11 @@ func (s *FishSuite) TestFilePatterns(c *C) {
 	c.Assert(extToRegex("a*c"), Equals, `.*\.a.*c$`)
 	c.Assert(extToRegex("a+b(c)"), Equals, `.*\.a\+b\(c\)$`)
 	c.Assert(extToRegex("[broken"), Equals, `.*\.\[broken$`)
+	c.Assert(extToRegex("[]"), Equals, `.*\.\[\]$`)
+	c.Assert(extToRegex("[!]"), Equals, `.*\.\[!\]$`)
+	c.Assert(extToRegex("[]a]"), Equals, `.*\.[\]a]$`)
+	c.Assert(extToRegex(`[\]]`), Equals, `.*\.[\]]$`)
+	c.Assert(extToRegex("[a-c]"), Equals, `.*\.[a-c]$`)
 	c.Assert(genFilePatterns([]string{"txt", "txt", "go", ""}), DeepEquals,
 		[]string{`'.*\\.txt$'`, `'.*\\.go$'`})
 	c.Assert(strings.Contains(Generate(usage.NewInfo(""), "test", "txt"), "function __fish_test_files"), Equals, false)

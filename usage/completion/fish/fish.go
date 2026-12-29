@@ -577,6 +577,47 @@ func genFilePatterns(fileExt []string) []string {
 	return patterns
 }
 
+// parseGlobClass parses glob character class starting at ext[start] == '['
+// and returns regex-ready class content, negation flag, and index after ']'
+func parseGlobClass(ext string, start int) (string, bool, int, bool) {
+	i := start + 1
+	negated := false
+
+	if i < len(ext) && (ext[i] == '!' || ext[i] == '^') {
+		negated = true
+		i++
+	}
+
+	var class strings.Builder
+
+	if i < len(ext) && ext[i] == ']' {
+		class.WriteString(`\]`)
+		i++
+	}
+
+	for i < len(ext) && ext[i] != ']' {
+		c := ext[i]
+
+		if c == '\\' && i+1 < len(ext) {
+			i++
+			c = ext[i]
+		}
+
+		if c == ']' || c == '\\' || c == '^' || c == '[' {
+			class.WriteByte('\\')
+		}
+
+		class.WriteByte(c)
+		i++
+	}
+
+	if i >= len(ext) || class.Len() == 0 {
+		return "", false, start, false
+	}
+
+	return class.String(), negated, i, true
+}
+
 // extToRegex converts extension glob pattern to regex
 func extToRegex(ext string) string {
 	var buf strings.Builder
@@ -592,24 +633,23 @@ func extToRegex(ext string) string {
 		case '?':
 			buf.WriteByte('.')
 		case '[':
-			end := strings.IndexByte(ext[i+1:], ']')
+			class, negated, end, ok := parseGlobClass(ext, i)
 
-			if end < 0 {
+			if !ok {
 				buf.WriteString(`\[`)
 				continue
 			}
 
-			class := ext[i+1 : i+1+end]
+			buf.WriteByte('[')
 
-			if strings.HasPrefix(class, "!") {
-				class = "^" + class[1:]
+			if negated {
+				buf.WriteByte('^')
 			}
 
-			buf.WriteByte('[')
 			buf.WriteString(class)
 			buf.WriteByte(']')
 
-			i += end + 1
+			i = end
 		case '.', '+', '(', ')', '|', '^', '$', '{', '}', '\\', ']':
 			buf.WriteByte('\\')
 			buf.WriteByte(c)
