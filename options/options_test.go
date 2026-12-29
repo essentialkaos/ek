@@ -106,6 +106,7 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 	c.Assert(opts.Add("a-b:test", &V{}), ErrorMatches, `option "-a-b" has invalid name`)
 	c.Assert(opts.Add("a-:test", &V{}), ErrorMatches, `option "-a-" has invalid name`)
 	c.Assert(opts.Add("a--b:test", &V{}), ErrorMatches, `option "-a--b" has invalid name`)
+	c.Assert(opts.Add("abc:foo", &V{}), ErrorMatches, `option "-abc" has invalid name`)
 
 	c.Assert(opts.Add("ok:option", &V{Alias: "bad_name"}), ErrorMatches, `option "--bad_name" has invalid name`)
 	c.Assert(opts.Add("ok:option", &V{Alias: "x:valid a_b:other"}), ErrorMatches, `option "-a_b" has invalid name`)
@@ -124,8 +125,19 @@ func (s *OptUtilSuite) TestNameValidation(c *C) {
 	c.Assert(ValidateOptionName("my-long-option", ""), IsNil)
 	c.Assert(ValidateOptionName("bad_name", ""), ErrorMatches, `option "--bad_name" has invalid name`)
 	c.Assert(ValidateOptionName("my-long-option", "a_b"), ErrorMatches, `option "-a_b" has invalid name`)
+	c.Assert(ValidateOptionName("my-long-option", "abc"), ErrorMatches, `option "-abc" has invalid name`)
 	c.Assert(ValidateOptionName("", ""), ErrorMatches, `option "--" has invalid name`)
 	c.Assert(ValidateOptionName("my-long-option", "a_b"), FitsTypeOf, OptionError{})
+
+	parseOpts := NewOptions()
+
+	c.Assert(parseOpts.Add("nc:no-color", &V{Type: BOOL}), IsNil)
+
+	args, errs := parseOpts.Parse([]string{"-nc"})
+
+	c.Assert(errs, HasLen, 0)
+	c.Assert(args, HasLen, 0)
+	c.Assert(parseOpts.Has("no-color"), Equals, true)
 }
 
 func (s *OptUtilSuite) TestMap(c *C) {

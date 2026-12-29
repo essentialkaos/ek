@@ -909,9 +909,9 @@ func validateOptionName(name optionName) error {
 }
 
 // isValidOptionShort returns true if short name contains only latin letters
-// and digits
+// and digits and has at most 2 characters
 func isValidOptionShort(name string) bool {
-	if name == "" {
+	if len(name) == 0 || len(name) > 2 {
 		return false
 	}
 
