@@ -512,6 +512,8 @@ func (s *FishSuite) TestEscaping(c *C) {
 	c.Assert(escapeFishWord("print"), Equals, "print")
 	c.Assert(escapeFishWord("sp ace"), Equals, `sp\ ace`)
 	c.Assert(escapeFishWord("a$(id)'b"), Equals, `a\$\(id\)\'b`)
+	c.Assert(quoteFishArg("%self"), Equals, "'%self'")
+	c.Assert(escapeFishWord("%self"), Equals, `\%self`)
 
 	info := usage.NewInfo("")
 
@@ -530,6 +532,18 @@ func (s *FishSuite) TestEscaping(c *C) {
 	c.Assert(strings.Contains(data, `-a 'sp\\ ace'`), Equals, true)
 	c.Assert(strings.Contains(data, `-n '__fish_my_app__id__using_command sp\\ ace'`), Equals, true)
 	c.Assert(strings.Contains(data, "# Completion for my-app$(id)\n"), Equals, true)
+
+	info = usage.NewInfo("")
+
+	info.AddCommand("%self", "Self command")
+	info.AddOption("o:%out", "Output option", "%arg")
+
+	data = Generate(info, "test")
+
+	c.Assert(strings.Contains(data, `-a '\\%self'`), Equals, true)
+	c.Assert(strings.Contains(data, `-l '%out'`), Equals, true)
+	c.Assert(strings.Contains(data, `\%self`), Equals, true)
+	c.Assert(strings.Contains(data, `\%arg`), Equals, true)
 }
 
 func (s *FishSuite) TestRuntimeSpecialCharacters(c *C) {

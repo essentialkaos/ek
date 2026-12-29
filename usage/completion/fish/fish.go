@@ -817,7 +817,7 @@ func isFishWordSafe(r rune) bool {
 	switch {
 	case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
 		return true
-	case strings.ContainsRune("_-./:+@%,", r):
+	case strings.ContainsRune("_-./:+@,", r):
 		return true
 	default:
 		return false
