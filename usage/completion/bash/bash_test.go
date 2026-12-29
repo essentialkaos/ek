@@ -172,7 +172,7 @@ _test_filedir() {
 
         found=""
         for reply in "${COMPREPLY[@]}" ; do
-          if [[ $reply == "$file" ]] ; then
+          if [ "$reply" = "$file" ] ; then
             found="true"
             break
           fi
@@ -348,7 +348,7 @@ _test_filedir() {
 
         found=""
         for reply in "${COMPREPLY[@]}" ; do
-          if [[ $reply == "$file" ]] ; then
+          if [ "$reply" = "$file" ] ; then
             found="true"
             break
           fi
@@ -513,6 +513,9 @@ func (s *BashSuite) TestRuntimeFileArgs(c *C) {
 	c.Assert(getCompletionWithFiles(c, genTestUsageInfo(true), nil, []string{"rpm", "x.spm", "y.rpm"},
 		[]string{"test", "clean", ""}, "[sr]pm"), DeepEquals,
 		[]string{"sub", "x.spm", "y.rpm"})
+	c.Assert(getCompletionWithFiles(c, info, nil, []string{"A.txt"},
+		[]string{"test", "--option-bbb", ""}, "txt"), DeepEquals,
+		[]string{"A.txt", "a.txt", "c.TXT", "sub"})
 }
 
 func (s *BashSuite) TestRuntimeUnknownBoundFallback(c *C) {

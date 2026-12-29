@@ -165,7 +165,7 @@ _{{COMPNAME_SAFE}}_filedir() {
 
         found=""
         for reply in "${COMPREPLY[@]}" ; do
-          if [[ $reply == "$file" ]] ; then
+          if [ "$reply" = "$file" ] ; then
             found="true"
             break
           fi
