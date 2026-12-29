@@ -84,6 +84,15 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 		return "", errors.New("not found")
 	}
 
+	for _, name := range []string{"", ".", "..", "../escape", "a/b", `a\b`, "a\x00b"} {
+		err := Generate(info, opts, name)
+
+		c.Assert(errors.Is(err, ErrInvalidName), Equals, true, Commentf("name %q", name))
+	}
+
+	_, err := os.Stat(filepath.Join(dir, "escape"))
+	c.Assert(os.IsNotExist(err), Equals, true)
+
 	c.Assert(Generate(info, opts, "test", "txt"), IsNil)
 
 	bashData, err := os.ReadFile(filepath.Join(bashDir, "test"))

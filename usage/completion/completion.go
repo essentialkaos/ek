@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/essentialkaos/ek/v14/errors"
 	"github.com/essentialkaos/ek/v14/options"
@@ -34,9 +35,14 @@ const (
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// ErrRootRequired is returned when completion installation is attempted without
-// root privileges
-var ErrRootRequired = errors.New("you must have superuser (root) privileges to install shell completions")
+var (
+	// ErrRootRequired is returned when completion installation is attempted without
+	// root privileges
+	ErrRootRequired = errors.New("you must have superuser (root) privileges to install shell completions")
+
+	// ErrInvalidName is returned when completion file name is invalid
+	ErrInvalidName = errors.New("completion name is invalid")
+)
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
@@ -78,6 +84,10 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 		return ErrRootRequired
 	}
 
+	if !isValidName(name) {
+		return fmt.Errorf("%w: %q", ErrInvalidName, name)
+	}
+
 	var errs errors.Errors
 
 	for _, shell := range []string{BASH, ZSH, FISH} {
@@ -106,6 +116,23 @@ func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string
 	}
 
 	return errs.Join()
+}
+
+// isValidName returns true if name can be used as a plain completion file name
+func isValidName(name string) bool {
+	return name != "" && name != "." && name != ".." &&
+		!strings.ContainsAny(name, `/\`) && !hasControlChars(name)
+}
+
+// hasControlChars returns true if value contains control characters
+func hasControlChars(value string) bool {
+	for _, r := range value {
+		if r < 0x20 || r == 0x7F {
+			return true
+		}
+	}
+
+	return false
 }
 
 // writeCompletion writes completion code to the first available shell directory
