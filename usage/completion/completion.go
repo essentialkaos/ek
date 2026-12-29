@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/essentialkaos/ek/v14/errors"
+	"github.com/essentialkaos/ek/v14/fsutil"
 	"github.com/essentialkaos/ek/v14/options"
 	"github.com/essentialkaos/ek/v14/usage"
 	"github.com/essentialkaos/ek/v14/usage/completion/bash"
@@ -158,10 +159,14 @@ func writeCompletion(shell, name, code string) error {
 	}
 
 	path := filepath.Join(dir, fileName)
-	err := os.WriteFile(path, []byte(code), 0644)
+	err := fsutil.WriteAtomic(path, []byte(code), 0644)
 
 	if err != nil {
 		return fmt.Errorf("can't write %s completion file: %w", shell, err)
+	}
+
+	if err := os.Chmod(path, 0644); err != nil {
+		return fmt.Errorf("can't set %s completion file permissions: %w", shell, err)
 	}
 
 	return nil

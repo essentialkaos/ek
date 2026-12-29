@@ -11,6 +11,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/essentialkaos/ek/v14/options"
@@ -125,4 +126,54 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 	err = Generate(info, opts, "error")
 
 	c.Assert(err, ErrorMatches, `can't write fish completion file: .*is a directory`)
+}
+
+func (s *CompletionSuite) TestWriteCompletionFileHandling(c *C) {
+	if runtime.GOOS == "windows" {
+		c.Skip("File mode and symlink checks are not supported on Windows")
+	}
+
+	oldGeteuid := geteuid
+	oldCompletionPaths := completionPaths
+	defer func() {
+		geteuid = oldGeteuid
+		completionPaths = oldCompletionPaths
+	}()
+
+	geteuid = func() int { return 0 }
+
+	dir := c.MkDir()
+	fishDir := filepath.Join(dir, "fish")
+
+	c.Assert(os.MkdirAll(fishDir, 0755), IsNil)
+
+	completionPaths = map[string][]string{FISH: {fishDir}}
+
+	info := usage.NewInfo("")
+	opts := options.Map{}
+
+	// Existing permissions are normalized to 0644
+	permPath := filepath.Join(fishDir, "perm.fish")
+	c.Assert(os.WriteFile(permPath, []byte("old"), 0600), IsNil)
+	c.Assert(Generate(info, opts, "perm"), IsNil)
+
+	permStat, err := os.Lstat(permPath)
+	c.Assert(err, IsNil)
+	c.Assert(permStat.Mode().Perm(), Equals, os.FileMode(0644))
+
+	// Symlink is replaced, not followed
+	targetPath := filepath.Join(dir, "target")
+	c.Assert(os.WriteFile(targetPath, []byte("target"), 0644), IsNil)
+
+	linkPath := filepath.Join(fishDir, "link.fish")
+	c.Assert(os.Symlink(targetPath, linkPath), IsNil)
+	c.Assert(Generate(info, opts, "link"), IsNil)
+
+	linkStat, err := os.Lstat(linkPath)
+	c.Assert(err, IsNil)
+	c.Assert(linkStat.Mode()&os.ModeSymlink, Equals, os.FileMode(0))
+
+	targetData, err := os.ReadFile(targetPath)
+	c.Assert(err, IsNil)
+	c.Assert(string(targetData), Equals, "target")
 }
