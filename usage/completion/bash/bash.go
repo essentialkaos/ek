@@ -48,7 +48,7 @@ _{{COMPNAME_SAFE}}() {
       continue
     fi
 
-    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
+    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -?* ]] ; then
       opt_word="${COMP_WORDS[i]%%=*}"
       used_opts+=" $opt_word "
 

@@ -50,7 +50,7 @@ _test() {
       continue
     fi
 
-    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
+    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -?* ]] ; then
       opt_word="${COMP_WORDS[i]%%=*}"
       used_opts+=" $opt_word "
 
@@ -267,7 +267,7 @@ _test() {
       continue
     fi
 
-    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -* ]] ; then
+    if [[ -z "$end_opts" && "${COMP_WORDS[i]}" == -?* ]] ; then
       opt_word="${COMP_WORDS[i]%%=*}"
       used_opts+=" $opt_word "
 
@@ -634,6 +634,19 @@ func (s *BashSuite) TestRuntimeCommandArgs(c *C) {
 	c.Assert(strings.Contains(completion, "-o filenames"), Equals, true)
 	c.Assert(strings.Contains(completion, "file_glob='txt'"), Equals, true)
 	c.Assert(getCompletion(c, info, []string{"test", "read", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub"})
+}
+
+func (s *BashSuite) TestRuntimeLoneDash(c *C) {
+	info := genTestUsageInfo(false)
+
+	c.Assert(strings.Contains(Generate(info, "test"), `"${COMP_WORDS[i]}" == -?*`), Equals, true)
+	c.Assert(getCompletion(c, info, []string{"test", "-", "clean", "-"}), DeepEquals,
+		[]string{"--option-ddd", "--option-eee", "-d", "-e"})
+
+	infoFiles := genTestUsageInfo(true)
+
+	c.Assert(getCompletion(c, infoFiles, []string{"test", "-", "clean", ""}, "txt"), DeepEquals,
 		[]string{"a.txt", "c.TXT", "sub"})
 }
 
