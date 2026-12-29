@@ -686,6 +686,68 @@ func (s *FishSuite) TestRuntimeFileCompletion(c *C) {
 		[]string{"a.txt"})
 }
 
+func (s *FishSuite) TestRuntimeFileHelperSpecialCharacters(c *C) {
+	if runtime.GOOS == "windows" {
+		c.Skip("Fish runtime tests are not supported on Windows")
+	}
+
+	fishBin, err := exec.LookPath("fish")
+	if err != nil {
+		c.Skip("Fish is not available: " + err.Error())
+	}
+
+	info := usage.NewInfo("", "file")
+	files := []string{`a$b.txt`, `(x).txt`, "foo bar.txt"}
+
+	run := func(token string) []string {
+		dir := c.MkDir()
+		workDir := filepath.Join(dir, "work")
+		c.Assert(os.Mkdir(workDir, 0755), IsNil)
+
+		for _, file := range files {
+			c.Assert(os.WriteFile(filepath.Join(workDir, file), nil, 0644), IsNil)
+		}
+
+		scriptPath := filepath.Join(dir, "completion.fish")
+		c.Assert(os.WriteFile(scriptPath, []byte(Generate(info, "mycmd", "txt")), 0644), IsNil)
+
+		fishScript := `function commandline
+  switch "$argv[1]"
+  case -ct
+    printf '%s\n' "$TEST_CT"
+  case -opc
+    printf '%s\n' mycmd
+  end
+end
+source $argv[1]
+__fish_mycmd_files`
+
+		cmd := exec.Command(fishBin, "--no-config", "-c", fishScript, scriptPath)
+		cmd.Dir = workDir
+		cmd.Env = append(os.Environ(), "TERM=dumb", "TEST_CT="+token)
+
+		out, err := cmd.CombinedOutput()
+		c.Assert(err, IsNil, Commentf("Fish output:\n%s", out))
+
+		var result []string
+
+		for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
+			if line != "" {
+				result = append(result, line)
+			}
+		}
+
+		sort.Strings(result)
+
+		return result
+	}
+
+	c.Assert(run(`a$b`), DeepEquals, []string{`a$b.txt`})
+	c.Assert(run(`(x`), DeepEquals, []string{`(x).txt`})
+	c.Assert(run(`foo\ b`), DeepEquals, []string{"foo bar.txt"})
+	c.Assert(run(`"foo b"`), DeepEquals, []string{"foo bar.txt"})
+}
+
 func (s *FishSuite) TestBoundOptions(c *C) {
 	info := usage.NewInfo("")
 

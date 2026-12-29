@@ -720,7 +720,14 @@ func genFilesFunc(fileExt []string, optionTokens string) string {
     end
   end
 
-  set -l files (complete -C "'' $comp")
+  set -l unescaped (string unescape -- "$comp" 2>/dev/null)
+
+  if test $status -eq 0
+    set comp "$unescaped"
+  end
+
+  set -l escaped (string escape --style=script -- "$comp")
+  set -l files (complete -C "'' $escaped")
   set -l patterns{{PATTERNS}}
 
   for file in $files
