@@ -390,7 +390,7 @@ func (s *BashSuite) TestAuxi(c *C) {
 
 	c.Assert(isCommandHandlersRequired(info), Equals, false)
 	c.Assert(genCommandsHandlers(info, nil), Equals, "")
-	c.Assert(hasOptionsWithArgs(info), Equals, false)
+	c.Assert(hasOptionsWithArgs(info, nil), Equals, false)
 	c.Assert(genOptionsWithArgsList(info, nil), Equals, "")
 	c.Assert(buildFileExt(nil), Equals, "")
 	c.Assert(buildFileExt([]string{""}), Equals, "")
@@ -400,7 +400,7 @@ func (s *BashSuite) TestAuxi(c *C) {
 	info.AddOption("d:dir", "Directory", "path")
 	info.AddOption("m:mode", "Mode", "?mode")
 
-	c.Assert(hasOptionsWithArgs(info), Equals, true)
+	c.Assert(hasOptionsWithArgs(info, nil), Equals, true)
 	c.Assert(genOptionsWithArgsList(info, nil), Equals, "--dir -d")
 	c.Assert(genOptionalOptionsWithArgsList(info, nil), Equals, "--mode -m")
 	c.Assert(getOptionTokens(&usage.Option{Long: "dir", Short: "d"}, nil), DeepEquals, []string{"--dir", "-d"})
@@ -576,6 +576,32 @@ func (s *BashSuite) TestOptionsMap(c *C) {
 		[]string{"a.txt", "c.TXT", "sub"})
 	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--dest=a"}, "txt"), DeepEquals,
 		[]string{"--dest=a.txt"})
+}
+
+func (s *BashSuite) TestOptionsMapTypes(c *C) {
+	info := usage.NewInfo("")
+
+	info.AddOption("s:string", "String option")
+	info.AddOption("x:extra", "Extra option", "arg")
+	info.AddOption("m:mixed", "Mixed option")
+
+	opts := options.Map{
+		"s:string": {Type: options.STRING},
+		"x:extra":  {Type: options.BOOL},
+		"m:mixed":  {Type: options.MIXED},
+	}
+
+	completion := GenerateWithOptions(info, opts, "test", "txt")
+
+	c.Assert(strings.Contains(completion, `opts='--string -s --extra -x --mixed -m'`), Equals, true)
+	c.Assert(strings.Contains(completion, `arg_opts='--string -s'`), Equals, true)
+	c.Assert(strings.Contains(completion, `opt_arg_opts='--mixed -m'`), Equals, true)
+
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--string", ""}, "txt"), DeepEquals,
+		[]string{"a.txt", "c.TXT", "sub"})
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--extra", ""}, "txt"), HasLen, 0)
+	c.Assert(getCompletionWithOptions(c, info, opts, []string{"test", "--mixed=a"}, "txt"), DeepEquals,
+		[]string{"--mixed=a.txt"})
 }
 
 func (s *BashSuite) TestOptionsMapEdges(c *C) {

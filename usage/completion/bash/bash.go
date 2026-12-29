@@ -202,7 +202,7 @@ func GenerateWithOptions(info *usage.Info, opts options.Map, name string, fileEx
 		showFiles = "true"
 	}
 
-	if len(info.Args) != 0 || hasOptionsWithArgs(info) {
+	if len(info.Args) != 0 || hasOptionsWithArgs(info, opts) {
 		compOpts = "-o filenames"
 
 		if ext := buildFileExt(fileExt); ext != "" {
@@ -369,7 +369,9 @@ func genOptionsByArgType(info *usage.Info, opts options.Map, optional bool) stri
 	var result []string
 
 	for _, opt := range info.Options {
-		if opt.Arg == "" || strings.HasPrefix(opt.Arg, "?") != optional {
+		optV := getOptionMapValue(opt, opts)
+
+		if isBoolOption(opt, optV) || isOptionalOptionArg(opt, optV) != optional {
 			continue
 		}
 
@@ -422,14 +424,41 @@ func getOptionTokens(opt *usage.Option, opts options.Map) []string {
 }
 
 // hasOptionsWithArgs returns true if any option accepts an argument
-func hasOptionsWithArgs(info *usage.Info) bool {
+func hasOptionsWithArgs(info *usage.Info, opts options.Map) bool {
 	for _, opt := range info.Options {
-		if opt.Arg != "" {
+		if !isBoolOption(opt, getOptionMapValue(opt, opts)) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// getOptionMapValue returns options metadata for the given option
+func getOptionMapValue(opt *usage.Option, opts options.Map) *options.V {
+	if opts == nil {
+		return nil
+	}
+
+	return opts[getOptionFullName(opt)]
+}
+
+// isBoolOption returns true if option does not accept argument
+func isBoolOption(opt *usage.Option, optV *options.V) bool {
+	if optV != nil {
+		return optV.Type == options.BOOL
+	}
+
+	return opt.Arg == ""
+}
+
+// isOptionalOptionArg returns true if option argument is optional
+func isOptionalOptionArg(opt *usage.Option, optV *options.V) bool {
+	if optV != nil && optV.Type == options.MIXED {
+		return true
+	}
+
+	return strings.HasPrefix(opt.Arg, "?")
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
