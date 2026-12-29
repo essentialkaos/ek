@@ -45,12 +45,15 @@ var (
 
 	// ErrNothingInstalled is returned when no completion files were installed
 	ErrNothingInstalled = errors.New("no completion files were installed")
+
+	// ErrNilInfo is returned when usage info is nil
+	ErrNilInfo = errors.New("usage info is nil")
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// geteuid is a wrapper around os.Geteuid for testability
-var geteuid = os.Geteuid
+// getEUID is a wrapper around os.Geteuid for testability
+var getEUID = os.Geteuid
 
 // completionPaths defines candidate completion directories for each shell
 var completionPaths = map[string][]string{
@@ -77,19 +80,29 @@ var completionPaths = map[string][]string{
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Generate generates and writes completion files to the first existing
-// completion directory for each supported shell. Optional fileExt arguments
-// define file extensions accepted as positional arguments and option values.
+// completion directory for each supported shell (bash, zsh, fish).
+//
+// Generate requires root privileges and is intended for Unix systems; on
+// unsupported platforms it returns ErrRootRequired.
+//
+// Optional fileExt arguments define file extensions accepted as positional
+// arguments and option values.
+//
+// Returns ErrRootRequired if not running as root, ErrInvalidName if name is
+// invalid, ErrNilInfo if info is nil, ErrNothingInstalled if no completion
+// directories exist, or an aggregated error for failed writes.
 func Generate(info *usage.Info, opts options.Map, name string, fileExt ...string) error {
-	if geteuid() != 0 {
+	switch {
+	case getEUID() != 0:
 		return ErrRootRequired
-	}
-
-	if !isValidName(name) {
+	case !isValidName(name):
 		return fmt.Errorf("%w: %q", ErrInvalidName, name)
+	case info == nil:
+		return ErrNilInfo
 	}
 
 	var errs errors.Errors
-	written := 0
+	var written int
 
 	for _, shell := range []string{BASH, ZSH, FISH} {
 		if getCompletionDir(shell) == "" {

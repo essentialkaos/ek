@@ -36,10 +36,10 @@ var _ = Suite(&CompletionSuite{})
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 func (s *CompletionSuite) TestGenerate(c *C) {
-	oldGeteuid := geteuid
+	oldGetEUID := getEUID
 	oldCompletionPaths := completionPaths
 	defer func() {
-		geteuid = oldGeteuid
+		getEUID = oldGetEUID
 		completionPaths = oldCompletionPaths
 	}()
 
@@ -50,11 +50,11 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 
 	opts := options.Map{"a:alpha": {Type: options.BOOL}}
 
-	geteuid = func() int { return 1 }
+	getEUID = func() int { return 1 }
 
 	c.Assert(Generate(info, opts, "test"), Equals, ErrRootRequired)
 
-	geteuid = func() int { return 0 }
+	getEUID = func() int { return 0 }
 
 	dir := c.MkDir()
 	bashDir := filepath.Join(dir, "bash")
@@ -70,6 +70,8 @@ func (s *CompletionSuite) TestGenerate(c *C) {
 		ZSH:  {zshDir},
 		FISH: {fishDir},
 	}
+
+	c.Assert(Generate(nil, opts, "test"), Equals, ErrNilInfo)
 
 	for _, name := range []string{"", ".", "..", "../escape", "a/b", `a\b`, "a\x00b"} {
 		err := Generate(info, opts, name)
@@ -133,14 +135,14 @@ func (s *CompletionSuite) TestWriteCompletionFileHandling(c *C) {
 		c.Skip("File mode and symlink checks are not supported on Windows")
 	}
 
-	oldGeteuid := geteuid
+	oldGetEUID := getEUID
 	oldCompletionPaths := completionPaths
 	defer func() {
-		geteuid = oldGeteuid
+		getEUID = oldGetEUID
 		completionPaths = oldCompletionPaths
 	}()
 
-	geteuid = func() int { return 0 }
+	getEUID = func() int { return 0 }
 
 	dir := c.MkDir()
 	fishDir := filepath.Join(dir, "fish")
